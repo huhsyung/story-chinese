@@ -7015,7 +7015,7 @@ const AI_MAX_TURNS=8;
 const APPCHECK_SITE_KEY="6LdpEUIuAAAAAFgzNeAnX6gTra1AVkcEYtqpGMA0"; /* Fraud Defense(reCAPTCHA Enterprise) 키 ID (공개돼도 되는 값) */
 const AI_EXAMPLES=["카페에서 아이스 아메리카노 주문하기","길을 잃어서 지하철역 가는 길 묻기","병원에서 배가 아프다고 말하기","택배가 안 와서 택배 회사에 전화하기","친구 생일 파티에 초대하기","옷 가게에서 더 작은 사이즈 달라고 하기"];
 const AI_CAST=["driver","chen","li","wang","aunt","clerk","guest","officer"];
-let AIM=null, AIT=null, aiDemo=false;
+let AIM=null, AIT=null, aiDemo=false, AC_ERR="";
 async function aiModel(){
   if(AIM) return AIM;
   const appMod=await import(AI_SDK+"firebase-app.js");
@@ -7024,7 +7024,8 @@ async function aiModel(){
   /* App Check (2026-12-08): Firebase에서 AI Logic에 App Check를 '적용'해 두어서, 우리 앱이라는 증명(Fraud Defense = reCAPTCHA Enterprise)을 붙여야 AI가 대답함 */
   if(APPCHECK_SITE_KEY){
     const acMod=await import(AI_SDK+"firebase-app-check.js");
-    try{acMod.initializeAppCheck(app,{provider:new acMod.ReCaptchaEnterpriseProvider(APPCHECK_SITE_KEY),isTokenAutoRefreshEnabled:true})}
+    try{const ac=acMod.initializeAppCheck(app,{provider:new acMod.ReCaptchaEnterpriseProvider(APPCHECK_SITE_KEY),isTokenAutoRefreshEnabled:true});
+      await acMod.getToken(ac).then(()=>{AC_ERR=""}).catch(e=>{AC_ERR=String(e&&(e.message||e.code)||e);console.warn("[app-check]",e)});}
     catch(e){ if(!/already/i.test(String(e&&e.message))) throw e; }
   }
   const ai=aiMod.getAI(app,{backend:new aiMod.GoogleAIBackend()});
@@ -7079,7 +7080,7 @@ function aiErrMsg(e){
   const m=String(e&&(e.message||e.code)||"");
   if(/failed to fetch|dynamically imported|network|Load failed/i.test(m)) return "AI에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.";
   if(/app.?check/i.test(m))
-    return isTeacher()?"Firebase App Check 때문에 AI가 막혀 있어요. 사이트 키 연결이 필요해요.":"지금은 AI 대화를 쓸 수 없어요. 교수님께 알려 주세요.";
+    return isTeacher()?"Firebase App Check 때문에 AI가 막혀 있어요. (자세한 내용: "+esc((AC_ERR||m).slice(0,300))+")":"지금은 AI 대화를 쓸 수 없어요. 교수님께 알려 주세요.";
   if(/api-not-enabled|has not been used|disabled|PERMISSION_DENIED|403|firebasevertexai|generativelanguage/i.test(m))
     return isTeacher()?"Firebase에서 AI 기능(AI Logic)이 아직 켜져 있지 않아요. 안내받은 순서대로 Firebase 콘솔에서 켜 주세요.":"지금은 AI 대화를 쓸 수 없어요. 교수님께 알려 주세요.";
   if(/quota|429|RESOURCE_EXHAUSTED/i.test(m)) return "AI 사용량이 잠시 꽉 찼어요. 1분쯤 뒤에 다시 해 보세요.";
