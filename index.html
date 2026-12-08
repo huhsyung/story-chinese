@@ -5843,8 +5843,10 @@ const LIFE_SLOTS=15; /* 과목마다 15차시. 아직 없는 차시는 '준비 �
 const lifeOf=n=>Object.keys(LIFE).find(k=>LIFE[k].eps.includes(+n))||"";
 const curEpNo=()=>{try{return EP?EP.no:0}catch(e){return 0}};
 let lifeBack="school";
+/* 2026-12-08 셩셩 요청: 화면 위의 회차 번호를 강의 카드 번호(01~15)와 같게. 강의에 없는 화는 원래 번호 */
+const epLabel=n=>{n=+n;const k=(LIFE[lifeBack]&&LIFE[lifeBack].eps.includes(n))?lifeBack:lifeOf(n);return k?LIFE[k].eps.indexOf(n)+1:n};
 
-/* (얼굴 동그라미는 셩셩 요청으로 뺌) */ /* 2026-12-08 셩셩 요청: 얼굴이 꽉 차 보이던 인물은 조금 넓게 잘라 얼굴 전체가 보이게 */ const AVA_VB={driver:"240 92 320 320",chen:"222 32 360 360",guest:"248 66 310 310",officer:"258 52 284 284",aunt:"250 44 310 310"};
+/* (얼굴 동그라미는 셩셩 요청으로 뺌) */ /* 2026-12-08 셩셩 요청: 모든 인물 얼굴이 조선생과 같은 크기로 칸에 다 보이게 (머리끝~턱 높이 기준) */ const AVA_VB={driver:"240 90 320 320",chen:"230 32 345 345",li:"230 25 339 339",wang:"230 32 339 339",guest:"242 62 321 321",officer:"250 46 300 300",aunt:"245 40 316 316",clerk:"246 34 309 309"};
 const avatarSVG=(ch,cls)=>{const vb=AVA_VB[ch]||"285 80 230 230",[vx,vy,vw,vh]=vb.split(" ");return `<svg class="${cls}" viewBox="${vb}" aria-hidden="true"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="#fff4ea"/><image href="${cimgURL(ch,CIMG_B64[ch]&&CIMG_B64[ch].smile?"smile":"normal")}" x="160" y="28" width="480" height="640" preserveAspectRatio="xMidYMin meet"/></svg>`};
 const cardInfo=l=>{const has=!!EPS[l.no],open=epOpen(l.no),done=epDone(l.no),sc=has?EPS[l.no].scenes[0]:null;return {open,done,sc,who:sc?sc.who.replace(/\s*\(.*\)/,""):""}};
 
@@ -5857,7 +5859,7 @@ function altCard(l,i,L){ /* 2026-11-24 셩셩 참고 카드: 큰 숫자 · 오�
   if(l.empty) return `<div class="scard empty">${top(LK+"준비 중")}<h3>준비 중</h3></div>`;
   const c=cardInfo(l);
   const st=c.done?OK+"완료":c.open?OK+"학습 가능":LK+"잠김";
-  return `<button class="scard ${c.done?"done":c.open?"open":"locked"}" ${c.open?`data-ep="${l.no}"`:'aria-disabled="true"'} title="${l.no}화 · ${l.goal}${c.open||c.done?"":" · 앞 화를 마치면 열려요"}">${top(st)}<h3>${l.title}</h3></button>`;
+  return `<button class="scard ${c.done?"done":c.open?"open":"locked"}" ${c.open?`data-ep="${l.no}"`:'aria-disabled="true"'} title="${i+1}화 · ${l.goal}${c.open||c.done?"":" · 앞 화를 마치면 열려요"}">${top(st)}<h3>${l.title}</h3></button>`;
 }
 function renderLessons(kind){
   const L=LIFE[kind], list=L?L.eps.map(n=>LESSONS.find(l=>l.no===n)).filter(Boolean):LESSONS.filter(l=>EPS[l.no]);
@@ -5872,7 +5874,7 @@ function renderLessons(kind){
      const has=!!EPS[l.no], open=epOpen(l.no), done=epDone(l.no);
      const badge=done?'<span class="badge done">완료</span>':open?'<span class="badge open">학습 가능</span>':has?'<span class="badge soon">앞 화를 마치면 열림</span>':'<span class="badge soon">준비 중</span>';
      return `<button class="lesson ${open?'':'locked'}" ${open?`data-ep="${l.no}"`:'aria-disabled="true"'}>
-       <span class="no">${L?`${i+1}차시 · ${l.no}화`:`${l.no}화`}</span><h3>${l.title}</h3><span class="muted" style="font-size:13px">${l.goal}</span>
+       <span class="no">${L?`${i+1}차시`:`${l.no}화`}</span><h3>${l.title}</h3><span class="muted" style="font-size:13px">${l.goal}</span>
        <span class="meta"><span>약 12분</span>${badge}</span></button>`}).join("")}</div>
    </div>
    ${gs.length||cs.length?`<div class="stack" style="gap:10px"><div><h3 style="margin:0">함께 공부하기</h3><p class="muted" style="margin:4px 0 0">이 과목의 화에 나온 문법과 중국 문화예요.</p></div>
@@ -6096,7 +6098,7 @@ function bindStepper(){
   v.addEventListener("touchend",e=>{ if(!ok) return; ok=false; const t=e.changedTouches[0], dx=t.clientX-sx, dy=t.clientY-sy;
     if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.8) gotoStep(L.step+(dx<0?1:-1)); },{passive:true});
 }
-const lessonHead=()=>(queueMicrotask(bindStepper),`<div class="lessonhead"><h2><span style="color:var(--seal)">${EP.no}화</span> ${EP.title}</h2><span class="muted" style="font-size:13px">${modeLabel()} · 약 12분</span></div>${stepper()}`);
+const lessonHead=()=>(queueMicrotask(bindStepper),`<div class="lessonhead"><h2><span style="color:var(--seal)">${epLabel(EP.no)}화</span> ${EP.title}</h2><span class="muted" style="font-size:13px">${modeLabel()} · 약 12분</span></div>${stepper()}`);
 function renderLesson(){[stepGoal,stepPrep,stepStory,stepFeedback,stepQuiz,stepDone][L.step]()}
 function nextStep(){L.step++;L.max=Math.max(L.max||0,L.step);render();window.scrollTo(0,0)}
 
@@ -6567,13 +6569,13 @@ function stepDone(){
   const LC=LIFE[lifeOf(L.ep)], nextNo=LC?LC.eps[LC.eps.indexOf(+L.ep)+1]:L.ep+1, hasNext=!!EPS[nextNo];
   app.innerHTML=`<section class="view stack">${lessonHead()}
    <div class="grid2">
-    <div class="panel stack"><span class="label">${EP.no}화 ${EP.title} · 학습 목표</span>
+    <div class="panel stack"><span class="label">${epLabel(EP.no)}화 ${EP.title} · 학습 목표</span>
      <div class="achieve">${EP.goals.map((g,i)=>`<div class="ach"><span class="stamp ${r.achieved[i]?"y":"n"}">${r.achieved[i]?"达成":"练习"}</span><div><b>${g}</b><br><span class="muted" style="font-size:13px">${r.achieved[i]?"이야기 속에서 스스로 말해 냈어요.":"모범 답안의 도움을 받았어요. 다시 학습하며 연습해 보세요."}</span></div></div>`).join("")}</div></div>
     <div class="panel stack"><span class="label">이번 차시 결과</span>
      <div class="row" style="gap:28px"><div class="stat"><span class="label">실전 점수</span><span class="scorebig">${r.last}</span></div><div class="stat"><span class="label">복습 퀴즈</span><span class="scorebig">${r.quiz}/${r.qmax||4}</span></div><div class="stat"><span class="label">결말</span><span class="scorebig">${r.ending}</span></div></div>
      <p class="muted" style="font-size:13px">배운 표현 ${EP.prep.length}개가 '나만의 표현장'에 저장됐어요.</p></div>
    </div>
-   <div class="row">${hasNext?`<button class="btn" id="nexte">다음 화 ${EPS[nextNo]?EPS[nextNo].title:""} 시작하기</button>`:""}<button class="btn ${hasNext?"ghost":""}" id="rec">나의 학습 보기</button><button class="btn ghost" id="again">${EP.no}화 다시 학습하기</button></div>
+   <div class="row">${hasNext?`<button class="btn" id="nexte">다음 화 ${EPS[nextNo]?EPS[nextNo].title:""} 시작하기</button>`:""}<button class="btn ${hasNext?"ghost":""}" id="rec">나의 학습 보기</button><button class="btn ghost" id="again">${epLabel(EP.no)}화 다시 학습하기</button></div>
   </section>`;
   const ne=$("#nexte"); if(ne) ne.onclick=()=>startLesson(nextNo);
   $("#rec").onclick=()=>go("record");
