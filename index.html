@@ -4982,14 +4982,46 @@ function mp3For(who,text){
   const parts=t.split(/\s+/).filter(Boolean); if(parts.length<2) return null;
   const hs=parts.map(vhash); return hs.every(k=>set[k])?hs:null;
 }
+/* ===== 소리 크기 맞추기 (2026-12-08) =====
+   목소리마다 녹음 크기가 달라서, 재생 전에 말소리 크기를 재어 같은 크기(-18dB)로 맞춰요. 너무 큰 소리는 리미터로 눌러요. */
+let AC=null;
+function acUnlock(){try{
+  if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;AC=new C();
+    const lim=AC.createDynamicsCompressor();lim.threshold.value=-3;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.002;lim.release.value=0.1;
+    lim.connect(AC.destination);AC._lim=lim;}
+  if(AC.state==="suspended")AC.resume();
+}catch(e){}}
+["pointerdown","keydown","touchstart"].forEach(ev=>addEventListener(ev,acUnlock,{capture:true,passive:true}));
+const LOUD_TARGET=-18, gainCache=new Map();
+async function loudGain(src){
+  if(!AC) return 1;
+  if(gainCache.has(src)) return gainCache.get(src);
+  let g=1;
+  try{
+    const ab=await AC.decodeAudioData(await (await fetch(src)).arrayBuffer());
+    const d=ab.getChannelData(0), fr=Math.max(1,Math.round(ab.sampleRate*0.02));
+    let sum=0,n=0;
+    for(let i=0;i+fr<=d.length;i+=fr){let q=0;for(let j=i;j<i+fr;j++)q+=d[j]*d[j];
+      if(q/fr>3.2e-5){sum+=q;n+=fr}}            /* -45dB보다 작은 부분(쉼)은 빼고 잼 */
+    if(n){const db=10*Math.log10(sum/n); g=Math.min(16,Math.max(0.3,Math.pow(10,(LOUD_TARGET-db)/20)));}
+  }catch(e){}
+  if(gainCache.size>400) gainCache.delete(gainCache.keys().next().value);
+  gainCache.set(src,g); return g;
+}
+function routeGain(a,g){
+  if(!AC||AC.state!=="running"||Math.abs(g-1)<0.05){ if(g<1) a.volume=g; return; }
+  try{const s=AC.createMediaElementSource(a),gn=AC.createGain();gn.gain.value=g;s.connect(gn);gn.connect(AC._lim);}catch(e){}
+}
 function playMp3(who,hashes,slow,tid,fallback){
   const vi=voicePick(who), dir=VOICES[who][vi].dir;
   let k=0;
-  const next=()=>{
+  const next=async()=>{
     if(tid!==talkSeq) return;
     if(k>=hashes.length){curAudio=null;talk(false);return}
     const hk=hashes[k++], d=(AUDIO[who]&&AUDIO[who][hk])?dir:VOICES[who][0].dir;
-    const a=new Audio("audio/"+d+"/"+hk+".mp3");
+    const src="audio/"+d+"/"+hk+".mp3", g=await loudGain(src);
+    if(tid!==talkSeq) return;
+    const a=new Audio(src); routeGain(a,g);
     a.playbackRate=slow?0.7:(S.mode==="beginner"?0.85:1);
     try{a.preservesPitch=true}catch(e){}
     curAudio=a;
@@ -5029,9 +5061,10 @@ function liveSpeak(who,text,slow,fallback){
   if(!t||[...t].length>300){fallback();return}
   try{window.speechSynthesis&&window.speechSynthesis.cancel()}catch(e){}
   const tid=++talkSeq; talk(true,15000);
-  liveFetch(dir,t).then(url=>{
+  liveFetch(dir,t).then(async url=>{
+    const g=await loudGain(url);
     if(tid!==talkSeq) return;
-    const a=new Audio(url);
+    const a=new Audio(url); routeGain(a,g);
     a.playbackRate=(slow?0.7:(S.mode==="beginner"?0.85:1))*(LIVE_TEMPO[dir]||1);
     try{a.preservesPitch=true}catch(e){}
     curAudio=a;
@@ -5047,6 +5080,8 @@ function speak(text,slow,who){
   const w=who||"nar";
   if(voicePick(w)>=0){
     const hs=mp3For(w,F(text));
+    /* 2026-12-08: 고른 목소리(2·3번)로 녹음이 없고 목소리 1 녹음만 있는 대사는, 목소리가 섞이지 않게 고른 목소리로 바로 만들어 읽음 */
+    if(hs&&voicePick(w)>0&&hs.some(k=>!(AUDIO[w]||{})[k])&&liveReady()){ liveSpeak(w,text,slow,()=>{const t2=++talkSeq;playMp3(w,hs,slow,t2,()=>ttsSpeak(text,slow,who))}); return; }
     if(hs){ try{window.speechSynthesis&&window.speechSynthesis.cancel()}catch(e){}
       const tid=++talkSeq; playMp3(w,hs,slow,tid,()=>ttsSpeak(text,slow,who)); return; }
     if(liveReady()){ liveSpeak(w,text,slow,()=>ttsSpeak(text,slow,who)); return; }
@@ -6977,6 +7012,7 @@ const MK_BG=[["taxi","택시 안"],["airport","공항"],["gate","학교 정문"]
 const AI_SDK="https://www.gstatic.com/firebasejs/12.19.0/";
 const AI_MODELS=["gemini-3.6-flash","gemini-2.5-flash"]; /* 앞의 것이 안 되면 다음 것을 씀 */
 const AI_MAX_TURNS=8;
+const APPCHECK_SITE_KEY="6Lf1KEIuAAAAAAjlxanj4hoaeoCpuCd-hJuTAwtW"; /* Fraud Defense(reCAPTCHA Enterprise) 키 ID (공개돼도 되는 값) */
 const AI_EXAMPLES=["카페에서 아이스 아메리카노 주문하기","길을 잃어서 지하철역 가는 길 묻기","병원에서 배가 아프다고 말하기","택배가 안 와서 택배 회사에 전화하기","친구 생일 파티에 초대하기","옷 가게에서 더 작은 사이즈 달라고 하기"];
 const AI_CAST=["driver","chen","li","wang","aunt","clerk","guest","officer"];
 let AIM=null, AIT=null, aiDemo=false;
@@ -6985,6 +7021,12 @@ async function aiModel(){
   const appMod=await import(AI_SDK+"firebase-app.js");
   const aiMod=await import(AI_SDK+"firebase-ai.js");
   const app=appMod.getApps().find(a=>a.name==="ai")||appMod.initializeApp(FIREBASE_CONFIG,"ai");
+  /* App Check (2026-12-08): Firebase에서 AI Logic에 App Check를 '적용'해 두어서, 우리 앱이라는 증명(Fraud Defense = reCAPTCHA Enterprise)을 붙여야 AI가 대답함 */
+  if(APPCHECK_SITE_KEY){
+    const acMod=await import(AI_SDK+"firebase-app-check.js");
+    try{acMod.initializeAppCheck(app,{provider:new acMod.ReCaptchaEnterpriseProvider(APPCHECK_SITE_KEY),isTokenAutoRefreshEnabled:true})}
+    catch(e){ if(!/already/i.test(String(e&&e.message))) throw e; }
+  }
   const ai=aiMod.getAI(app,{backend:new aiMod.GoogleAIBackend()});
   AIM={make:name=>aiMod.getGenerativeModel(ai,{model:name,systemInstruction:aiSystem(),
         generationConfig:{responseMimeType:"application/json",temperature:0.8}}),i:0};
@@ -7036,6 +7078,8 @@ const aiScene=()=>({place:esc(AIT.start.place||""),bg:AIT.start.bg,who:aiWho(),c
 function aiErrMsg(e){
   const m=String(e&&(e.message||e.code)||"");
   if(/failed to fetch|dynamically imported|network|Load failed/i.test(m)) return "AI에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.";
+  if(/app.?check/i.test(m))
+    return isTeacher()?"Firebase App Check 때문에 AI가 막혀 있어요. 사이트 키 연결이 필요해요.":"지금은 AI 대화를 쓸 수 없어요. 교수님께 알려 주세요.";
   if(/api-not-enabled|has not been used|disabled|PERMISSION_DENIED|403|firebasevertexai|generativelanguage/i.test(m))
     return isTeacher()?"Firebase에서 AI 기능(AI Logic)이 아직 켜져 있지 않아요. 안내받은 순서대로 Firebase 콘솔에서 켜 주세요.":"지금은 AI 대화를 쓸 수 없어요. 교수님께 알려 주세요.";
   if(/quota|429|RESOURCE_EXHAUSTED/i.test(m)) return "AI 사용량이 잠시 꽉 찼어요. 1분쯤 뒤에 다시 해 보세요.";
