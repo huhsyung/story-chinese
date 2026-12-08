@@ -5844,7 +5844,8 @@ const lifeOf=n=>Object.keys(LIFE).find(k=>LIFE[k].eps.includes(+n))||"";
 const curEpNo=()=>{try{return EP?EP.no:0}catch(e){return 0}};
 let lifeBack="school";
 
-/* (얼굴 동그라미는 셩셩 요청으로 뺌) */ const avatarSVG=(ch,cls)=>`<svg class="${cls}" viewBox="285 80 230 230" aria-hidden="true"><rect x="285" y="80" width="230" height="230" fill="#fff4ea"/><image href="${cimgURL(ch,CIMG_B64[ch]&&CIMG_B64[ch].smile?"smile":"normal")}" x="160" y="28" width="480" height="640" preserveAspectRatio="xMidYMin meet"/></svg>`;
+/* (얼굴 동그라미는 셩셩 요청으로 뺌) */ /* 2026-12-08 셩셩 요청: 얼굴이 꽉 차 보이던 인물은 조금 넓게 잘라 얼굴 전체가 보이게 */ const AVA_VB={driver:"240 92 320 320",chen:"222 32 360 360",guest:"248 66 310 310",officer:"258 52 284 284",aunt:"250 44 310 310"};
+const avatarSVG=(ch,cls)=>{const vb=AVA_VB[ch]||"285 80 230 230",[vx,vy,vw,vh]=vb.split(" ");return `<svg class="${cls}" viewBox="${vb}" aria-hidden="true"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="#fff4ea"/><image href="${cimgURL(ch,CIMG_B64[ch]&&CIMG_B64[ch].smile?"smile":"normal")}" x="160" y="28" width="480" height="640" preserveAspectRatio="xMidYMin meet"/></svg>`};
 const cardInfo=l=>{const has=!!EPS[l.no],open=epOpen(l.no),done=epDone(l.no),sc=has?EPS[l.no].scenes[0]:null;return {open,done,sc,who:sc?sc.who.replace(/\s*\(.*\)/,""):""}};
 
 const ALT_WRAP="sgrid";
