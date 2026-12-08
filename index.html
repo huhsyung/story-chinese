@@ -5004,7 +5004,7 @@ function playMp3(who,hashes,slow,tid,fallback){
    MP3가 없는 말(AI 대화, 학생 이름이 들어간 대사, 새로 쓰거나 고친 대사)을
    중계 서버(Cloudflare Worker)에 보내 학생이 고른 일레븐랩스 목소리로 바로 읽어요.
    API 키는 중계 서버에만 있어요. LIVE_TTS_URL이 비어 있거나, 로그인 전이거나, 실패하면 브라우저 목소리로 읽어요. */
-const LIVE_TTS_URL="";
+const LIVE_TTS_URL="https://story-chinese-voice.huhsyung79.workers.dev";
 const LIVE_TEMPO={driver1:1.1,driver3:1.1,officer1:1.1,chen1:1.21,wang2:1.21,li1:1.32,aunt1:1.32};
 const liveCache=new Map(); let liveWarned=false, liveOff=0;
 function liveText(text){return F(text).replace(/_+/g,"").replace(/○/g,"").replace(/\s+/g," ").trim()}
