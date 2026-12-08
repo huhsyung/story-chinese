@@ -5080,6 +5080,8 @@ function speak(text,slow,who){
   const w=who||"nar";
   if(voicePick(w)>=0){
     const hs=mp3For(w,F(text));
+    /* 2026-12-08: 고른 목소리(2·3번)로 녹음이 없고 목소리 1 녹음만 있는 대사는, 목소리가 섞이지 않게 고른 목소리로 바로 만들어 읽음 */
+    if(hs&&voicePick(w)>0&&hs.some(k=>!(AUDIO[w]||{})[k])&&liveReady()){ liveSpeak(w,text,slow,()=>{const t2=++talkSeq;playMp3(w,hs,slow,t2,()=>ttsSpeak(text,slow,who))}); return; }
     if(hs){ try{window.speechSynthesis&&window.speechSynthesis.cancel()}catch(e){}
       const tid=++talkSeq; playMp3(w,hs,slow,tid,()=>ttsSpeak(text,slow,who)); return; }
     if(liveReady()){ liveSpeak(w,text,slow,()=>ttsSpeak(text,slow,who)); return; }
