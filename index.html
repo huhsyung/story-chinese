@@ -6960,7 +6960,7 @@ const MK_BG=[["taxi","택시 안"],["airport","공항"],["gate","학교 정문"]
 const AI_SDK="https://www.gstatic.com/firebasejs/12.19.0/";
 const AI_MODELS=["gemini-3.6-flash","gemini-2.5-flash"]; /* 앞의 것이 안 되면 다음 것을 씀 */
 const AI_MAX_TURNS=8;
-const APPCHECK_SITE_KEY=""; /* reCAPTCHA v3 사이트 키 (공개돼도 되는 값) */
+const APPCHECK_SITE_KEY=""; /* Fraud Defense(reCAPTCHA Enterprise) 키 ID (공개돼도 되는 값) */
 const AI_EXAMPLES=["카페에서 아이스 아메리카노 주문하기","길을 잃어서 지하철역 가는 길 묻기","병원에서 배가 아프다고 말하기","택배가 안 와서 택배 회사에 전화하기","친구 생일 파티에 초대하기","옷 가게에서 더 작은 사이즈 달라고 하기"];
 const AI_CAST=["driver","chen","li","wang","aunt","clerk","guest","officer"];
 let AIM=null, AIT=null, aiDemo=false;
@@ -6969,10 +6969,10 @@ async function aiModel(){
   const appMod=await import(AI_SDK+"firebase-app.js");
   const aiMod=await import(AI_SDK+"firebase-ai.js");
   const app=appMod.getApps().find(a=>a.name==="ai")||appMod.initializeApp(FIREBASE_CONFIG,"ai");
-  /* App Check (2026-12-08): Firebase에서 AI Logic에 App Check를 '적용'해 두어서, 우리 앱이라는 증명(reCAPTCHA v3)을 붙여야 AI가 대답함 */
+  /* App Check (2026-12-08): Firebase에서 AI Logic에 App Check를 '적용'해 두어서, 우리 앱이라는 증명(Fraud Defense = reCAPTCHA Enterprise)을 붙여야 AI가 대답함 */
   if(APPCHECK_SITE_KEY){
     const acMod=await import(AI_SDK+"firebase-app-check.js");
-    try{acMod.initializeAppCheck(app,{provider:new acMod.ReCaptchaV3Provider(APPCHECK_SITE_KEY),isTokenAutoRefreshEnabled:true})}
+    try{acMod.initializeAppCheck(app,{provider:new acMod.ReCaptchaEnterpriseProvider(APPCHECK_SITE_KEY),isTokenAutoRefreshEnabled:true})}
     catch(e){ if(!/already/i.test(String(e&&e.message))) throw e; }
   }
   const ai=aiMod.getAI(app,{backend:new aiMod.GoogleAIBackend()});
