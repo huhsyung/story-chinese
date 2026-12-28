@@ -6256,7 +6256,7 @@ function bindStepper(){
 }
 const lessonHead=()=>(queueMicrotask(bindStepper),`<div class="lessonhead"><h2><span style="color:var(--seal)">${epLabel(EP.no)}화</span> ${EP.title}</h2><span class="muted" style="font-size:13px">${modeLabel()} · 약 12분</span></div>${stepper()}`);
 function renderLesson(){[stepGoal,stepPrep,stepStory,stepFeedback,stepQuiz,stepDone][L.step]()}
-function nextStep(){L.step++;L.max=Math.max(L.max||0,L.step);if(L.step<5)saveCur();render();window.scrollTo(0,0)}
+function nextStep(){L.step++;L.max=Math.max(L.max||0,L.step);if(L.step<4)saveCur();render();window.scrollTo(0,0)}
 
 function stepGoal(){
   app.innerHTML=`<section class="view stack">${lessonHead()}
@@ -7377,5 +7377,27 @@ function boot(){
   });
 }
 boot();
+/* 2026-12-28: 사이트가 새로 올라가면 '새 버전' 알림 띄우기 (예전 화면으로 학습하다 기록이 안 남는 일 막기).
+   지금 실행 중인 이 스크립트와 서버의 최신 index.html 스크립트를 비교해요. */
+(function(){
+  const mine=(document.scripts[document.scripts.length-1]||{}).textContent||"";
+  let shown=false;
+  async function check(){
+    if(shown||!location.protocol.startsWith("http")) return;
+    try{
+      const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
+      const t=await r.text(), m=t.match(/<script>([\s\S]*?)<\/script>\s*<\/body>/);
+      if(!m||m[1]===mine||m[1].length<1000) return;
+      shown=true;
+      const bar=document.createElement("div");
+      bar.style.cssText="position:fixed;left:0;right:0;top:0;z-index:90;background:var(--accent,#e5623f);color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:15px";
+      bar.innerHTML='<span>앱이 새로 바뀌었어요. 기록이 잘 남도록 새로고침해 주세요.</span><button class="btn" style="background:#fff;color:var(--ink,#1f2b45);padding:6px 12px">지금 새로고침</button>';
+      bar.querySelector("button").onclick=()=>{if(saveTimer){clearTimeout(saveTimer);cloudWrite()}setTimeout(()=>location.reload(),600)};
+      document.body.appendChild(bar);
+    }catch(e){}
+  }
+  setTimeout(check,20000); setInterval(check,5*60*1000);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")check()});
+})();
 </script>
 </body></html>
