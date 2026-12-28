@@ -6525,7 +6525,8 @@ function evaluate(said,candidates,typed){
   if(verdict==="fail"&&!((ot==="repeat"&&norm(said).replace(/[a-z]/g,"").length<=6)||ot==="korean"||((ot==="dunno"||ot==="bye")&&norm(said).replace(/[a-z]/g,"").length<=4))&&aiJudgeReady()&&/[\u4e00-\u9fff]|[a-z]{4}/i.test(said)){
     aiJudgeScene(sc,said,candidates,typed,ot); return;
   }
-  sceneFail(sc,said,typed,verdict,ot,verdict==="fail"&&ot!=="korean"&&!(ot==="repeat"&&norm(said).replace(/[a-z]/g,"").length<=6)?aiRestNote():"");
+  const ot2=ot==="unrelated"&&aiRestNote()?null:ot; /* AI가 쉬는 중이라 판단 못 했으면 '상관없는 말'이라 하지 않음 */
+  sceneFail(sc,said,typed,verdict,ot2,verdict==="fail"&&ot!=="korean"&&!(ot==="repeat"&&norm(said).replace(/[a-z]/g,"").length<=6)?aiRestNote():"");
 }
 /* 통과 화면 (정해진 답이든 AI가 인정한 답이든 같은 모양) */
 function scenePass(sc,said,typed,ps,ai,br){
@@ -6576,7 +6577,7 @@ Even if not ok, if the learner's meaning is clear (for example they complain, re
 Answer JSON only: {"ok":bool,"kind":"","heard":"best reading of learner's sentence","reply":{"zh":"","py":"pinyin with tone marks","ko":""}|null,"expr":"happy|normal|surprised","better":{"zh":"","py":"","ko":"","why":"짧은 한국어 이유"}|null,"feedback":""}`,
       place:sc.place,character:sc.who,situation:F(sc.sit),line:F(sc.line),goal:sc.goal,model:F(sc.model),
       accepted:(sc.keys||[]).slice(0,12),prop:sc.prop?String(sc.prop.zh||"").replace(/<br>/g," / ")+" ("+(sc.prop.ko||"")+")":"",earlier:prev,heard:said,alternatives:[...new Set(candidates)].slice(0,4)};
-    j=await Promise.race([aiAsk(task),new Promise((_,no)=>setTimeout(()=>no(new Error("AI timeout")),15000))]);
+    j=await Promise.race([aiAsk(task),new Promise((_,no)=>setTimeout(()=>no(new Error("AI timeout")),20000))]);
   }catch(e){ console.warn("[ai-judge]",e&&e.message); aiJudgeOff=Date.now(); aiErr=e; aiLastErr=e; }
   if(L.ep!==epNo||L.scene!==scNo||!document.body.contains(res)) return;
   app.querySelectorAll("#mic,#form button,#form input,#totype,#tospeak").forEach(b=>b.disabled=false);
@@ -6595,6 +6596,7 @@ Answer JSON only: {"ok":bool,"kind":"","heard":"best reading of learner's senten
     if(j.kind==="not_available"||!j.kind){ L.attempts--; updAtt(); }
     return sceneFail(sc,said,typed,"fail",null,j.feedback?`<br><span class="muted">🤖 ${esc(j.feedback)}</span>`:"",[aiClean(j.reply.zh),aiClean(j.reply.py),aiClean(j.reply.ko)]);
   }
+  if(aiErr&&ot==="unrelated") ot=null; /* AI가 안 돼서 판단을 못 했으면 '상관없는 말'이라고 하지 않고 다시 말해 달라고만 함 */
   sceneFail(sc,said,typed,"fail",ot,j&&j.feedback?`<br><span class="muted">🤖 ${esc(j.feedback)}</span>`
     :aiErr?`<br><span class="muted">🤖 AI가 지금 대답하지 못해서 정해 둔 대사로 이어 가요. (${aiErrMsg(aiErr)})</span>`:"");
 }
@@ -7307,7 +7309,9 @@ function aiErrMsg(e){
   if(/api-not-enabled|has not been used|disabled|PERMISSION_DENIED|403|firebasevertexai|generativelanguage/i.test(m))
     return isTeacher()?"Firebase에서 AI 기능(AI Logic)이 아직 켜져 있지 않거나 권한이 없어요. (자세한 내용: "+esc(m.slice(0,300))+")":"지금은 AI를 쓸 수 없어요. 교수님께 알려 주세요. [원인: AI 권한 · "+esc(m.slice(0,120))+"]";
   if(/quota|429|RESOURCE_EXHAUSTED/i.test(m)) return "AI 사용량이 잠시 꽉 찼어요. 1분쯤 뒤에 다시 해 보세요.";
-  return "AI가 대답하지 못했어요. 잠시 뒤 다시 해 보세요.";
+  if(/AI timeout/i.test(m)) return "AI 대답이 너무 오래 걸려서(20초) 기다리지 않았어요. 잠시 뒤 다시 해 보세요.";
+  if(/JSON|Unexpected token|Unexpected end/i.test(m)) return "AI 대답을 읽지 못했어요. 다시 해 보세요. [원인: "+esc(m.slice(0,100))+"]";
+  return "AI가 대답하지 못했어요. 잠시 뒤 다시 해 보세요. [원인: "+esc(m.slice(0,140))+"]"; /* 2026-12-28: 학생 화면 캡처로도 원인을 알 수 있게 */
 }
 /* ---------- 1) 상황 입력 ---------- */
 function renderAI(){
