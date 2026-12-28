@@ -4936,24 +4936,31 @@ const REQUIRE_APPROVAL = true;
 const KEY="story-zh-v2";
 const freshState=()=>({name:"",univ:"",dept:"",sid:"",phone:"",sname:"金",spy:"Jīn",zname:"",zpy:"",mode:"beginner",eps:{},expressions:[],typeMode:false,gram:{},cult:{},ai:[],voices:{}});
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||null}catch(e){return null}}
-let fb=null, user=null, saveTimer=null, approved=false, unsubMe=null, myVisits=[];
+let fb=null, user=null, saveTimer=null, approved=false, unsubMe=null, myVisits=[], loadOK=false; /* loadOK: 서버 기록을 제대로 불러왔을 때만 저장(빈 기록으로 덮어쓰기 막기) */
 const isCloud=()=>!!(fb&&user);
 const isTeacher=()=>!!(user&&user.email&&user.email.toLowerCase()===TEACHER_EMAIL.toLowerCase());
 const isPending=()=>isCloud()&&REQUIRE_APPROVAL&&!isTeacher()&&!approved;
-function save(){
-  if(isCloud()){
-    clearTimeout(saveTimer);
-    saveTimer=setTimeout(()=>{
+function cloudWrite(){
+  saveTimer=null;
+  if(!isCloud()) return;
+  if(!loadOK){ toast("기록을 아직 불러오지 못해서 저장하지 않았어요. 새로고침해 주세요."); return; }
       fb.db.collection("users").doc(user.uid).set({
         profile:{name:S.name,univ:S.univ||"",dept:S.dept||"",sid:S.sid||"",phone:S.phone||"",email:user.email||"",sname:S.sname},
         state:JSON.parse(JSON.stringify(S)),
         updatedAt:firebase.firestore.FieldValue.serverTimestamp()
-      },{merge:true}).catch(err=>toast("기록을 저장하지 못했어요. 인터넷 연결을 확인해 주세요."));
-    },400);
+      },{merge:true}).catch(err=>toast("기록을 저장하지 못했어요. 인터넷 연결을 확인해 주세요. ("+(err&&err.code||"")+")"));
+}
+function save(){
+  if(isCloud()){
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(cloudWrite,400);
     return;
   }
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
 }
+/* 새로고침·창 닫기 직전에 아직 안 보낸 기록이 있으면 바로 보내기 */
+addEventListener("pagehide",()=>{if(saveTimer){clearTimeout(saveTimer);cloudWrite()}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&saveTimer){clearTimeout(saveTimer);cloudWrite()}});
 let S=Object.assign(freshState(),load()||{});
 if(!S.eps) S.eps={};if(!S.voices) S.voices={};if(!S.gram) S.gram={};if(!S.cult) S.cult={};
 function toast(msg){
@@ -7312,17 +7319,21 @@ function boot(){
   fb.auth.onAuthStateChanged(async u=>{
     user=u;
     if(unsubMe){unsubMe();unsubMe=null}
-    approved=false;
+    approved=false; loadOK=false;
     if(!u){ S=freshState(); route="home"; const tb=document.querySelector('#nav [data-go="teacher"]'); if(tb) tb.remove(); $("#userchip").hidden=true; app.innerHTML=""; edNav(); showLogin(); return; }
     layer.innerHTML=""; document.body.classList.remove("guest"); $("#glogintop").hidden=true;
     app.innerHTML=`<section class="view"><p class="muted">기록을 불러오는 중…</p></section>`;
     const me=fb.db.collection("users").doc(u.uid);
     let snap=null;
-    try{
-      snap=await me.get();
+    for(let tries=0;tries<3&&!loadOK;tries++){
+     try{
+      snap=await me.get({source:"server"});
       S=Object.assign(freshState(), snap.exists&&snap.data().state?snap.data().state:{});
       approved=!!(snap.exists&&snap.data().approved);
-    }catch(e){ S=freshState(); toast("기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요."); snap=null; }
+      loadOK=true;
+     }catch(e){ snap=null; if(tries<2) await new Promise(r=>setTimeout(r,1500)); }
+    }
+    if(!loadOK){ S=freshState(); toast("기록을 불러오지 못했어요. 기록은 지워지지 않았으니 새로고침해 주세요."); }
     // 가입일·최종접속일·방문 기록
     const stamp={lastLoginAt:firebase.firestore.FieldValue.serverTimestamp(),profile:{email:u.email||""}};
     if(snap){const pv=(snap.exists&&Array.isArray(snap.data().visits))?snap.data().visits:[];stamp.visits=pv.slice(-199).concat(firebase.firestore.Timestamp.now());myVisits=stamp.visits;}
@@ -7336,7 +7347,7 @@ function boot(){
     if(!S.eps) S.eps={};if(!S.voices) S.voices={};if(!S.gram) S.gram={};if(!S.cult) S.cult={};
     if(!S.name) S.name=u.displayName||"";
     route="home"; render();
-    if(!S.sid||!S.dept||!S.univ||!S.phone) openSetup(false);
+    if(loadOK&&(!S.sid||!S.dept||!S.univ||!S.phone)) openSetup(false);
   });
 }
 boot();
