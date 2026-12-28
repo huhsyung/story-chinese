@@ -6554,7 +6554,9 @@ Answer JSON only: {"ok":bool,"heard":"best reading of learner's sentence","reply
    배울 표현·장면 목표·모범 답안·판정 규칙은 그대로. AI가 안 되거나 15초 안에 대답이 없으면 원래 대사로 진행.
    AI가 만든 중국어는 검수 전 문장이라 화면에 🤖 표시. 만든 대사는 L.aiOv[장면]에, 결말은 L.aiEnd에 (진행 저장에 같이 남음). */
 const scOf=i=>{const s=EP.scenes[i],o=L&&L.aiOv&&L.aiOv[i];return o?{...s,...o}:s};
-const aiStoryOn=()=>!!(EP&&EP.aiStory&&aiJudgeReady());
+const aiStoryOn=()=>!!(EP&&EP.aiStory&&isCloud()&&navigator.onLine!==false); /* AI 판정이 한 번 실패해 쉬는 중(5분)이어도 이야기 잇기는 계속 시도 */
+/* 교사에게만: 다음 대사를 AI가 만드는 중인지·됐는지·안 됐는지 통과 화면 아래에 작게 보여 줌 (확인용) */
+function aiStoryStat(msg,r){ if(!isTeacher()) return; r=r||$("#res"); if(!r||!document.body.contains(r)) return; let el=r.querySelector("#aistat"); if(!el){ r.insertAdjacentHTML("beforeend",`<div class="muted" id="aistat" style="font-size:12px;margin-top:6px"></div>`); el=r.querySelector("#aistat"); } el.textContent="(교사에게만 보임) "+msg; }
 const aiClean=t=>String(t||"").replace(/[<>&{}]/g,"").trim().slice(0,200);
 const aiTimed=(task,ms)=>Promise.race([aiAsk(task),new Promise((_,no)=>setTimeout(()=>no(new Error("AI timeout")),ms))]);
 let aiNext=null; /* 미리 받아 오는 다음 대사 {ep,k,p} */
@@ -6564,9 +6566,11 @@ function aiStoryTalk(){
 const aiStoryPlan=()=>EP.scenes.map((s,i)=>({scene:i+1,goal:s.goal,original_line:F(s.line),model_answer:F(s.model)}));
 function aiStoryPrefetch(){
   aiNext=null;
-  if(!aiStoryOn()) return;
-  const k=L.scene+1, p=k<EP.scenes.length?aiStoryNext(k):aiStoryEnd();
-  p.catch(()=>{});
+  if(!EP||!EP.aiStory) return;
+  if(!aiStoryOn()){ aiStoryStat("🤖 AI 이야기 잇기 꺼짐: "+(!isCloud()?"로그인 안 됨":"인터넷 연결 없음")+" → 원래 대사로 이어 가요."); return; }
+  const k=L.scene+1, nm=k<EP.scenes.length?"다음 장면 대사":"결말", p=k<EP.scenes.length?aiStoryNext(k):aiStoryEnd();
+  const r0=$("#res"); aiStoryStat(`🤖 AI가 ${nm}를 내 말에 맞춰 만드는 중…`,r0);
+  p.then(()=>aiStoryStat(`🤖 AI가 ${nm}를 만들었어요.`,r0),e=>aiStoryStat(`🤖 AI가 ${nm}를 못 만들었어요 (${aiErrMsg(e)}) → 원래 대사로 이어 가요.`,r0));
   aiNext={ep:L.ep,k,p};
 }
 async function aiStoryNext(k){
