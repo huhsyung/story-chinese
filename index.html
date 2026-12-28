@@ -2385,7 +2385,10 @@ const EPS={
    sit:"얼후는 한 번도 배워 본 적이 없어요. 그래도 먼저 한번 해 봐도 되는지 허락을 구해 보세요.",
    line:"你会拉二胡吗？",py:"Nǐ huì lā èrhú ma?",ko:"너 얼후 켤 줄 알아?",
    goal:"해도 되는지 허락 구하기",
-   check:t=>/可以|能|keyi|neng/.test(t)&&/吗|ma$/.test(t)?"pass":/可以|keyi/.test(t)?"pass":"fail",
+   check:t=>/可以|能|keyi|neng/.test(t)&&/吗|ma$/.test(t)?"pass":/可以|keyi/.test(t)?"pass":/不会|没学过|没拉过|不太会|没有学过|buhui|meixueguo|meilaguo/.test(t)?"pass":"fail",
+   branches:[ /* 2026-12-28 셩셩: '얼후 할 줄 몰라'도 맞는 대답 → 王浩然이 가르쳐 주겠다며 넘어감 · 새 대사 [검수 필요] */
+    {keys:["可以","能","试试","keyi","neng"]},
+    {keys:["不会","没学过","没拉过","不太会","没有学过","buhui","meixueguo","meilaguo"],pass:["没关系！不会可以学嘛。来，你先试试，我教你！","Méi guānxi! Bú huì kěyǐ xué ma. Lái, nǐ xiān shìshi, wǒ jiāo nǐ!","괜찮아! 모르면 배우면 되지. 자, 먼저 해 봐, 내가 가르쳐 줄게!"]}],
    frame:"我没学过。我___先试试吗？",model:"我没学过二胡。我可以先试试吗？",modelPy:"Wǒ méi xuéguo èrhú. Wǒ kěyǐ xiān shìshi ma?",
    hintWord:"没学过 méi xuéguo (배운 적 없다) · 可以 kěyǐ (~해도 된다) · 试试 shìshi (해 보다)",hintWordMid:"'我可以 + 하고 싶은 일 + 吗？'로 허락을 구해 보세요.",
    pass:["当然可以！来，我教你！","Dāngrán kěyǐ! Lái, wǒ jiāo nǐ!","당연하지! 자, 내가 가르쳐 줄게!"]}
@@ -6461,7 +6464,7 @@ function evaluate(said,candidates,typed){
   if(verdict==="fail"&&candidates.some(c=>RUDE_WORDS.test(nd(c)))) verdict="rude";
   const ot=verdict==="fail"?offType(said):null;
   /* 2026-12-28 셩셩: 정해진 답이 아니어도 맞는 중국어면 그 말에 맞게 대답하고, '이런 표현이 더 좋아요'를 알려 줌 (AI가 판단) */
-  if(verdict==="fail"&&!["repeat","dunno","korean","bye"].includes(ot)&&aiJudgeReady()&&/[\u4e00-\u9fff]|[a-z]{4}/i.test(said)){
+  if(verdict==="fail"&&!(ot==="repeat"||ot==="korean"||((ot==="dunno"||ot==="bye")&&norm(said).replace(/[a-z]/g,"").length<=4))&&aiJudgeReady()&&/[\u4e00-\u9fff]|[a-z]{4}/i.test(said)){
     aiJudgeScene(sc,said,candidates,typed,ot); return;
   }
   sceneFail(sc,said,typed,verdict,ot,"");
