@@ -6446,24 +6446,75 @@ function evaluate(said,candidates,typed){
   let verdict="fail", best=said;
   for(const c of candidates){ const v=judge(sc,c); if(v==="pass"){verdict="pass";best=c;break} if(v==="rude") verdict="rude"; }
   if(verdict==="fail"){ const c=candidates.find(c=>nearModel(sc,c)); if(c){verdict="pass";best=c;} }
-  const res=$("#res");
   if(verdict==="pass"){
     const bc=canon(norm(numZh(best)),sceneVoc(sc)); /* 비슷한 소리로 받아 적은 글자(为辣→微辣)를 고친 문장으로 학생 말에 맞춘 대답을 고름 */
     if(sc.memo){ memoTake(sc.memo,best); memoTake(sc.memo,bc); }
     const br=pickBranch(sc,bc)||pickBranch(sc,best), ps=(br&&br.pass)||sc.pass;
-    const how=L.showModel?"model":L.attempts===1?"first":"retry";
-    L.log.push({answer:said,how,attempts:L.attempts,hints:L.hintsUsed,rude:L.rude,typed,clip:typed?null:curClip});
-    setExpr("happy");
-    res.innerHTML=`<div class="result ok"><b>통과!</b> ${F(sc.who)}: <span class="zh">${F(ps[0])}</span> <span class="py">${F(ps[1])}</span><br><span>${F(ps[2])}</span></div>
-      <div class="row" style="margin-top:10px"><button class="btn" id="nextsc">${L.scene<EP.scenes.length-1?"다음 장면":"결말 보기"}</button></div>`;
-    speak(ps[0],false,sc.char);
-    app.querySelectorAll("#mic,#form button,#form input,#hintbtn,#totype,#tospeak").forEach(b=>b.disabled=true);
-    L.pendingAdv=true;
-    $("#nextsc").onclick=()=>{ advScene(); render(); window.scrollTo(0,0); };
+    scenePass(sc,said,typed,ps,null);
     return;
   }
   if(verdict==="fail"&&candidates.some(c=>RUDE_WORDS.test(nd(c)))) verdict="rude";
   const ot=verdict==="fail"?offType(said):null;
+  /* 2026-12-28 셩셩: 정해진 답이 아니어도 맞는 중국어면 그 말에 맞게 대답하고, '이런 표현이 더 좋아요'를 알려 줌 (AI가 판단) */
+  if(verdict==="fail"&&!["repeat","dunno","korean","bye"].includes(ot)&&aiJudgeReady()&&/[\u4e00-\u9fff]|[a-z]{4}/i.test(said)){
+    aiJudgeScene(sc,said,candidates,typed,ot); return;
+  }
+  sceneFail(sc,said,typed,verdict,ot,"");
+}
+/* 통과 화면 (정해진 답이든 AI가 인정한 답이든 같은 모양) */
+function scenePass(sc,said,typed,ps,ai){
+  const res=$("#res");
+  const how=L.showModel?"model":L.attempts===1?"first":"retry";
+  L.log.push({answer:said,how,attempts:L.attempts,hints:L.hintsUsed,rude:L.rude,typed,clip:typed?null:curClip,...(ai?{ai:true}:{})});
+  setExpr(ai&&ai.expr&&/^(happy|normal|surprised)$/.test(ai.expr)?ai.expr:"happy");
+  const better=ai&&ai.better&&ai.better.zh?ai.better:null;
+  res.innerHTML=`<div class="result ok"><b>통과!</b> ${F(sc.who)}: <span class="zh">${F(ps[0])}</span> <span class="py">${F(ps[1])}</span><br><span>${F(ps[2])}</span>${ai?`<br><span class="muted" style="font-size:12px">🤖 내 말에 맞춰 AI가 만든 대답이에요. 가끔 틀릴 수 있어요.</span>`:""}</div>
+    ${!ai&&said&&!nearModel(sc,said)&&sc.model?`<div class="hintbox" style="margin-top:8px"><div><b>📘 이렇게도 말할 수 있어요</b> · <span class="zh" style="font-size:18px">${F(sc.model)}</span> <span class="py">${F(sc.modelPy||"")}</span></div></div>`:""}
+    ${ai?`<div class="hintbox" style="margin-top:8px"><div><b>잘 통했어요!</b> ${esc(ai.feedback||"정해진 답과 달라도 상황에 맞는 중국어예요.")}</div>
+      ${better?`<div><b>💡 이런 표현이 더 좋아요</b> · <span class="zh" style="font-size:18px">${esc(better.zh)}</span> <button class="icon-btn" id="bettersay">🔊</button> <span class="py">${esc(better.py||"")}</span><br><span>${esc(better.ko||"")}</span>${better.why?`<br><span class="muted">${esc(better.why)}</span>`:""}</div>`:""}</div>`:""}
+    <div class="row" style="margin-top:10px"><button class="btn" id="nextsc">${L.scene<EP.scenes.length-1?"다음 장면":"결말 보기"}</button></div>`;
+  speak(ps[0],false,sc.char);
+  const bs=$("#bettersay"); if(bs) bs.onclick=()=>speak(better.zh,false);
+  app.querySelectorAll("#mic,#form button,#form input,#hintbtn,#totype,#tospeak").forEach(b=>b.disabled=true);
+  L.pendingAdv=true;
+  $("#nextsc").onclick=()=>{ advScene(); render(); window.scrollTo(0,0); };
+}
+/* ---------- AI 판정 (정해진 답과 다른 말일 때만) ---------- */
+let aiJudgeOff=0;
+const aiJudgeReady=()=>isCloud()&&navigator.onLine!==false&&Date.now()-aiJudgeOff>5*60000;
+async function aiJudgeScene(sc,said,candidates,typed,ot){
+  const res=$("#res"), scNo=L.scene, epNo=L.ep;
+  app.querySelectorAll("#mic,#form button,#form input,#totype,#tospeak").forEach(b=>b.disabled=true);
+  if(res) res.innerHTML=`<div class="note">🤖 ${F(sc.who)}이(가) 내 말을 생각하고 있어요…</div>`;
+  let j=null, aiErr=null;
+  try{
+    const prev=EP.scenes.slice(0,scNo).map((s,i)=>({line:F(s.line),student:(L.log[i]||{}).answer||""}));
+    const task={type:"scene_judge",
+      instructions:`You judge ONE answer in a scripted Chinese speaking scene for Korean learners (${aiLevel()}).
+The character just said "line". The learner should reach "goal" (Korean). "model" is the textbook answer, "accepted" are other answers already allowed.
+The learner's words come from speech recognition ("heard", with alternatives) and may contain homophone typos; read them generously by sound.
+Set ok=true if the learner said meaningful, understandable Mandarin that sensibly answers the line and fits the situation and goal, even if it differs from the model or picks a different option. Small grammar slips are fine.
+Set ok=false if it is off-topic, does not answer, is not understandable, or misses the main point of the goal.
+If ok: "reply" = what the character says back in character (${(CHARS[sc.char]||{}).name||sc.who}, speech style: ${(CHARS[sc.char]||{}).speech||"natural"}), reacting to what the learner actually said, then naturally wrapping up toward this pass line so the story can continue: "${F(sc.pass[0])}". One or two short sentences, simplified characters.
+"better" = a more natural or more complete way to say what the learner meant (null only if theirs is already ideal). "feedback" = one short Korean sentence on what was good.
+If not ok: "feedback" = one short kind Korean sentence saying what was missing; reply and better = null.
+Answer JSON only: {"ok":bool,"heard":"best reading of learner's sentence","reply":{"zh":"","py":"pinyin with tone marks","ko":""}|null,"expr":"happy|normal|surprised","better":{"zh":"","py":"","ko":"","why":"짧은 한국어 이유"}|null,"feedback":""}`,
+      place:sc.place,character:sc.who,situation:F(sc.sit),line:F(sc.line),goal:sc.goal,model:F(sc.model),
+      accepted:(sc.keys||[]).slice(0,12),earlier:prev,heard:said,alternatives:[...new Set(candidates)].slice(0,4)};
+    j=await Promise.race([aiAsk(task),new Promise((_,no)=>setTimeout(()=>no(new Error("AI timeout")),15000))]);
+  }catch(e){ console.warn("[ai-judge]",e&&e.message); aiJudgeOff=Date.now(); aiErr=e; }
+  if(L.ep!==epNo||L.scene!==scNo||!document.body.contains(res)) return;
+  app.querySelectorAll("#mic,#form button,#form input,#totype,#tospeak").forEach(b=>b.disabled=false);
+  if(j&&j.ok&&j.reply&&/[\u4e00-\u9fff]/.test(j.reply.zh||"")){
+    if(sc.memo) memoTake(sc.memo,j.heard||said);
+    scenePass(sc,said,typed,[j.reply.zh,j.reply.py||"",j.reply.ko||""],j);
+    return;
+  }
+  sceneFail(sc,said,typed,"fail",ot,j&&j.feedback?`<br><span class="muted">🤖 ${esc(j.feedback)}</span>`
+    :aiErr&&isTeacher()?`<br><span class="muted">(교사에게만 보임) AI 판정을 못 했어요: ${aiErrMsg(aiErr)}</span>`:"");
+}
+function sceneFail(sc,said,typed,verdict,ot,extra){
+  const res=$("#res");
   if(ot==="repeat"){ L.attempts--; updAtt(); }
   const maxHint=isBeg()?3:2;
   if(ot!=="repeat"){
@@ -6477,7 +6528,7 @@ function evaluate(said,candidates,typed){
     setExpr(ot==="korean"||ot==="bye"?((CHARS[sc.char]||{}).failExpr||"confused"):ot==="repeat"||ot==="dunno"?(sc.expr||"normal"):"confused");
     res.innerHTML=`<div class="result no">${F(sc.who)}: <span class="zh">${F(r[0])}</span> <span class="py">${F(r[1])}</span> (${F(r[2])})`+
       (again?`<br>${F(sc.who)}: <span class="zh">${F(sc.line)}</span> <span class="py">${F(sc.py)}</span>`:"")+
-      `<br>${OFF_TIP[ot]||(ot==="yes"||ot==="no"?OFF_TIP.yesno:OFF_TIP.other)}${L.showModel&&ot!=="repeat"?" 모범 답안을 듣고 따라 말해 보세요.":""}</div>`;
+      `<br>${OFF_TIP[ot]||(ot==="yes"||ot==="no"?OFF_TIP.yesno:OFF_TIP.other)}${L.showModel&&ot!=="repeat"?" 모범 답안을 듣고 따라 말해 보세요.":""}${extra||""}</div>`;
     speak(F(r[0])+(again?" "+F(sc.line):""),ot==="dunno",sc.char);
   }else if(verdict==="rude"){
     L.rude=true; setExpr("annoyed");
@@ -6489,7 +6540,7 @@ function evaluate(said,candidates,typed){
     const fl=ch.fail||["请再说一遍？","Qǐng zài shuō yí biàn?","다시 말해 주시겠어요?"];
     setExpr(ch.failExpr||"confused");
     if(ch.fail) speak(fl[0],false,sc.char);
-    res.innerHTML=`<div class="result no">${F(sc.who)}: <span class="zh">${fl[0]}</span> <span class="py">${fl[1]}</span> (${fl[2]})<br>${L.showModel?"모범 답안을 듣고 따라 말해 보세요.":"힌트를 보고 다시 말해 보세요."}</div>`;
+    res.innerHTML=`<div class="result no">${F(sc.who)}: <span class="zh">${fl[0]}</span> <span class="py">${fl[1]}</span> (${fl[2]})<br>${L.showModel?"모범 답안을 듣고 따라 말해 보세요.":"힌트를 보고 다시 말해 보세요."}${extra||""}</div>`;
   }
   if(L.attempts>=3&&res) addSkip(said,typed);
   const inp=$("#ans"); if(inp) inp.select();
