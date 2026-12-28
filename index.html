@@ -6733,6 +6733,7 @@ function renderEnding(){
    </div>
   </section>`;
   $("#say").onclick=()=>speak(e.line,false,sc.char);
+  setTimeout(()=>{ if(route==="lesson"&&L&&L.ending&&$("#say")) speak(e.line,false,sc.char); },500); /* 2026-12-28 셩셩: 결말의 마지막 대사도 장면 대사처럼 저절로 들려줌 */
   $("#go").onclick=nextStep;
 }
 
