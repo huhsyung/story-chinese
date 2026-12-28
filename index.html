@@ -2330,7 +2330,7 @@ const EPS={
    화마다 문법 3개, 뒤로 갈수록 어려워짐 (20~23화 장면 3개, 24~29화 장면 4개).
    ※ 아래 중국어 대사·문법 예문·퀴즈는 모두 새로 쓴 것 [검수 필요] */
 20:{
- no:20,title:"동아리 가입",
+ no:20,title:"동아리 가입",aiStory:true, /* 2026-12-28 셩셩: 내 말에 따라 다음 대사·결말을 AI가 이어 씀 (시험: 이 화만) */
  goals:["더 알고 싶다고 부드럽게 말할 수 있다","언제 하는지 물을 수 있다","해도 되는지 허락을 구할 수 있다"],goalScenes:[0,1,2],
  intro:"학생식당에서 만난 王浩然을 캠퍼스에서 다시 만났어요. 손에 '二胡社 招新(얼후 동아리 신입 모집)' 전단지를 잔뜩 들고 있어요…",
  grammar:[
@@ -6292,7 +6292,7 @@ let showPy=null, showKo=null;
 const LIMIT=10;
 function stepStory(){
   if(L.ending) return renderEnding();
-  const sc=EP.scenes[L.scene];
+  const sc=scOf(L.scene);
   if(showPy===null){showPy=isBeg();showKo=isBeg();}
   const maxHint=isBeg()?3:2;
   const canSpeak=!!SR && !S.typeMode;
@@ -6311,6 +6311,7 @@ function stepStory(){
       <div class="line zh" id="line" aria-live="polite"></div>
       <div class="py" id="py" ${showPy?"":"hidden"}>${F(sc.py)}</div>
       <div class="tr" id="ko" ${showKo?"":"hidden"}>${F(sc.ko)}</div>
+      ${sc.ai?`<div class="muted" style="font-size:12px;margin-top:4px">🤖 내가 앞에서 한 말에 맞춰 AI가 이어 쓴 대사예요. 가끔 틀릴 수 있어요.</div>`:""}
      </div>
      <div class="label">나의 목표 · ${sc.goal}</div>
      ${isBeg()?`<div class="frame zh">문장 틀: ${F(sc.frame)}</div>`:""}
@@ -6364,9 +6365,9 @@ function typeLine(text){
   let i=0; el.textContent="";
   const t=setInterval(()=>{ if(!document.body.contains(el)){clearInterval(t);return} el.textContent=text.slice(0,++i); if(i>=text.length)clearInterval(t)},70);
 }
-function setExpr(expr){const g=$("#charlayer"); if(g){ g.innerHTML=actor(EP.scenes[L.scene].char,expr,true); camPunch(expr);} }
+function setExpr(expr){const g=$("#charlayer"); if(g){ g.innerHTML=actor(scOf(L.scene).char,expr,true); camPunch(expr);} }
 function drawHint(){
-  const sc=EP.scenes[L.scene]; const box=$("#hint"); if(!box) return;
+  const sc=scOf(L.scene); const box=$("#hint"); if(!box) return;
   const parts=[];
   if(L.hintLevel>=1) parts.push(`<div><b>목표</b> · ${sc.goal}. 상대의 말에 맞게 대답해 보세요.</div>`);
   if(L.hintLevel>=2) parts.push(`<div><b>핵심 표현</b> · ${isBeg()?`<span class="zh">${F(sc.hintWord)}</span>`:F(sc.hintWordMid)}</div>`);
@@ -6475,7 +6476,7 @@ function advScene(){
   saveCur();
 }
 function evaluate(said,candidates,typed){
-  const sc=EP.scenes[L.scene];
+  const sc=scOf(L.scene);
   L.attempts++; updAtt();
   let verdict="fail", best=said;
   for(const c of candidates){ const v=judge(sc,c); if(v==="pass"){verdict="pass";best=c;break} if(v==="rude") verdict="rude"; }
@@ -6499,7 +6500,7 @@ function evaluate(said,candidates,typed){
 function scenePass(sc,said,typed,ps,ai){
   const res=$("#res");
   const how=L.showModel?"model":L.attempts===1?"first":"retry";
-  L.log.push({answer:said,how,attempts:L.attempts,hints:L.hintsUsed,rude:L.rude,typed,clip:typed?null:curClip,...(ai?{ai:true}:{})});
+  L.log.push({answer:said,how,attempts:L.attempts,hints:L.hintsUsed,rude:L.rude,typed,clip:typed?null:curClip,reply:ps[0],...(ai?{ai:true}:{}),...(sc.ai?{aiLine:sc.line}:{})});
   setExpr(ai&&ai.expr&&/^(happy|normal|surprised)$/.test(ai.expr)?ai.expr:"happy");
   const better=ai&&ai.better&&ai.better.zh?ai.better:null;
   res.innerHTML=`<div class="result ok"><b>통과!</b> ${F(sc.who)}: <span class="zh">${F(ps[0])}</span> <span class="py">${F(ps[1])}</span><br><span>${F(ps[2])}</span>${ai?`<br><span class="muted" style="font-size:12px">🤖 내 말에 맞춰 AI가 만든 대답이에요. 가끔 틀릴 수 있어요.</span>`:""}</div>
@@ -6511,7 +6512,8 @@ function scenePass(sc,said,typed,ps,ai){
   const bs=$("#bettersay"); if(bs) bs.onclick=()=>speak(better.zh,false);
   app.querySelectorAll("#mic,#form button,#form input,#hintbtn,#totype,#tospeak").forEach(b=>b.disabled=true);
   L.pendingAdv=true;
-  $("#nextsc").onclick=()=>{ advScene(); render(); window.scrollTo(0,0); };
+  aiStoryPrefetch();
+  $("#nextsc").onclick=()=>aiStoryGo($("#nextsc"));
 }
 /* ---------- AI 판정 (정해진 답과 다른 말일 때만) ---------- */
 let aiJudgeOff=0;
@@ -6522,7 +6524,7 @@ async function aiJudgeScene(sc,said,candidates,typed,ot){
   if(res) res.innerHTML=`<div class="note">🤖 ${F(sc.who)}이(가) 내 말을 생각하고 있어요…</div>`;
   let j=null, aiErr=null;
   try{
-    const prev=EP.scenes.slice(0,scNo).map((s,i)=>({line:F(s.line),student:(L.log[i]||{}).answer||""}));
+    const prev=EP.scenes.slice(0,scNo).map((s,i)=>({line:F(scOf(i).line),student:(L.log[i]||{}).answer||""}));
     const task={type:"scene_judge",
       instructions:`You judge ONE answer in a scripted Chinese speaking scene for Korean learners (${aiLevel()}).
 The character just said "line". The learner should reach "goal" (Korean). "model" is the textbook answer, "accepted" are other answers already allowed.
@@ -6546,6 +6548,73 @@ Answer JSON only: {"ok":bool,"heard":"best reading of learner's sentence","reply
   }
   sceneFail(sc,said,typed,"fail",ot,j&&j.feedback?`<br><span class="muted">🤖 ${esc(j.feedback)}</span>`
     :aiErr&&isTeacher()?`<br><span class="muted">(교사에게만 보임) AI 판정을 못 했어요: ${aiErrMsg(aiErr)}</span>`:"");
+}
+/* ================= 2026-12-28 셩셩: 내 말에 따라 이야기가 이어지게 (AI 이야기 모드 · 지금은 aiStory:true인 화만 = 학교생활 4화) =================
+   장면을 통과하면, AI가 지금까지 나눈 말을 기억해서 다음 장면의 인물 대사·상황 설명을 새로 쓰고, 마지막엔 결말도 내가 한 말에 맞게 씀.
+   배울 표현·장면 목표·모범 답안·판정 규칙은 그대로. AI가 안 되거나 15초 안에 대답이 없으면 원래 대사로 진행.
+   AI가 만든 중국어는 검수 전 문장이라 화면에 🤖 표시. 만든 대사는 L.aiOv[장면]에, 결말은 L.aiEnd에 (진행 저장에 같이 남음). */
+const scOf=i=>{const s=EP.scenes[i],o=L&&L.aiOv&&L.aiOv[i];return o?{...s,...o}:s};
+const aiStoryOn=()=>!!(EP&&EP.aiStory&&aiJudgeReady());
+const aiClean=t=>String(t||"").replace(/[<>&{}]/g,"").trim().slice(0,200);
+const aiTimed=(task,ms)=>Promise.race([aiAsk(task),new Promise((_,no)=>setTimeout(()=>no(new Error("AI timeout")),ms))]);
+let aiNext=null; /* 미리 받아 오는 다음 대사 {ep,k,p} */
+function aiStoryTalk(){
+  return L.log.map((l,i)=>{const s=scOf(i);return {scene:i+1,character_said:F(s.line),learner_said:l.answer||"",learner_gave_up:!!l.skipped,character_replied:F(l.reply||s.pass[0])}});
+}
+const aiStoryPlan=()=>EP.scenes.map((s,i)=>({scene:i+1,goal:s.goal,original_line:F(s.line),model_answer:F(s.model)}));
+function aiStoryPrefetch(){
+  aiNext=null;
+  if(!aiStoryOn()) return;
+  const k=L.scene+1, p=k<EP.scenes.length?aiStoryNext(k):aiStoryEnd();
+  p.catch(()=>{});
+  aiNext={ep:L.ep,k,p};
+}
+async function aiStoryNext(k){
+  const s=EP.scenes[k], c=CHARS[s.char]||{};
+  const task={type:"story_next",
+    instructions:`You continue an interactive Chinese speaking drama for Korean university learners (${aiLevel()}).
+The episode has fixed scenes ("plan"). In each scene the learner must reach a learning "goal" by speaking; "model_answer" uses today's grammar.
+"talk_so_far" is what really happened. The learner may have answered differently from the script (refused, chose something else, asked something else, or gave up).
+Write what ${s.who} (${c.name||s.who}${c.personality?", personality: "+c.personality:""}${c.speech?", speech style: "+c.speech:""}) says NEXT to open scene ${k+1}. The line must:
+1) react naturally to what the learner actually said and remember earlier choices. Never contradict them: if the learner said they are not interested, do not act as if they were; ask why, persuade lightly, or offer something else.
+2) still lead into this scene so the learner now needs to do "goal" (the model_answer must still be a sensible reply).
+3) fit the place and the prop the learner sees ("situation", "prop").
+4) be short and easy: beginner = 1-2 short sentences with HSK 1-3 words; intermediate = at most 3 sentences. Simplified characters only.
+If the original line already fits, keep it or change it only a little.
+"sit" = 1-2 short Korean sentences telling the learner what is happening now and what to do (same goal).
+JSON only: {"line":{"zh":"","py":"pinyin with tone marks","ko":""},"sit":"","expr":"happy|normal|surprised|confused"}`,
+    episode:EP.title,intro:F(EP.intro),plan:aiStoryPlan(),talk_so_far:aiStoryTalk(),
+    next_scene:{scene:k+1,character:s.who,place:s.place,goal:s.goal,situation:F(s.sit),prop:s.prop&&s.prop.ko,original_line:F(s.line),model_answer:F(s.model)}};
+  const j=await aiTimed(task,15000);
+  const z=aiClean(j&&j.line&&j.line.zh);
+  if(!/[\u4e00-\u9fff]/.test(z)||/[\uac00-\ud7a3]/.test(z)) throw new Error("AI story: bad line");
+  return {line:z,py:aiClean(j.line.py),ko:aiClean(j.line.ko),sit:aiClean(j.sit)||s.sit,expr:/^(happy|normal|surprised|confused)$/.test(j.expr)?j.expr:(s.expr||"normal"),ai:1};
+}
+async function aiStoryEnd(){
+  const out=EP.endRule(L.log), ex=e=>({title:e.title,line:F(e.line),text:F(e.text)});
+  const task={type:"story_end",
+    instructions:`Write the ending of this interactive Chinese speaking drama for Korean university learners (${aiLevel()}), based on what really happened in "talk_so_far".
+The ending must follow from the learner's real choices (if they refused to join, they do not join; if they asked to try, they try; keep any times/places that were said).
+"performance": A = the learner spoke well, B = the learner struggled; make B a little less smooth, but never punish the learner's choices.
+"example_A" / "example_B" are the scripted endings for the default story; reuse them if they fit what happened.
+"title" = short Korean title (max 20 characters). "line" = last words of ${EP.endWho}, one short simple Chinese sentence. "text" = 1-2 Korean sentences telling what happened.
+JSON only: {"title":"","line":{"zh":"","py":"pinyin with tone marks","ko":""},"text":""}`,
+    episode:EP.title,intro:F(EP.intro),plan:aiStoryPlan(),talk_so_far:aiStoryTalk(),performance:out,example_A:ex(EP.endA),example_B:ex(EP.endB)};
+  const j=await aiTimed(task,15000);
+  const z=aiClean(j&&j.line&&j.line.zh);
+  if(!/[\u4e00-\u9fff]/.test(z)||!j.title) throw new Error("AI story: bad ending");
+  return {title:aiClean(j.title),line:z,py:aiClean(j.line.py),ko:aiClean(j.line.ko),text:aiClean(j.text),ai:1};
+}
+/* '다음 장면' / '결말 보기': 미리 받아 둔 AI 대사를 쓰고 넘어감 (아직이면 잠깐 기다림) */
+async function aiStoryGo(btn){
+  const n=aiNext, ep=L.ep, sc0=L.scene; aiNext=null;
+  if(n&&n.ep===ep&&n.k===sc0+1){
+    if(btn){ btn.disabled=true; btn.textContent=`🤖 ${F(EP.scenes[sc0].who)}이(가) ${n.k<EP.scenes.length?"다음 말을":"이야기 끝을"} 생각하고 있어요…`; }
+    try{ const r=await n.p; if(n.k<EP.scenes.length){ L.aiOv=L.aiOv||{}; L.aiOv[n.k]=r; } else L.aiEnd=r; }
+    catch(e){ console.warn("[ai-story]",e&&e.message); if(isTeacher()) toast("(교사에게만 보임) AI가 다음 대사를 못 만들어서 원래 대사로 이어 가요."); }
+    if(route!=="lesson"||!L||L.ep!==ep||L.scene!==sc0) return;
+  }
+  advScene(); render(); window.scrollTo(0,0);
 }
 function sceneFail(sc,said,typed,verdict,ot,extra){
   const res=$("#res");
@@ -6581,17 +6650,17 @@ function sceneFail(sc,said,typed,verdict,ot,extra){
 }
 /* 2026-12-08 세 번 이상 안 되면 '다음 장면으로 넘어가기' 버튼 (결말은 B, 점수 0) */
 function addSkip(said,typed){
-  const res=$("#res"), sc=EP.scenes[L.scene];
+  const res=$("#res"), sc=scOf(L.scene);
   res.insertAdjacentHTML("beforeend",`<div class="row" style="margin-top:10px;align-items:center;gap:10px"><button class="btn soft" id="skipsc" type="button">${L.scene<EP.scenes.length-1?"다음 장면으로 넘어가기":"결말 보기"}</button><span class="muted" style="font-size:13px">계속 안 되면 모범 답안을 확인하고 넘어갈 수 있어요.</span></div>`);
   $("#skipsc").onclick=()=>{
     stopListening(true);
-    L.log.push({answer:said,how:"model",skipped:true,attempts:L.attempts,hints:L.hintsUsed,rude:L.rude,typed,clip:typed?null:curClip});
-    advScene(); render(); window.scrollTo(0,0);
+    L.log.push({answer:said,how:"model",skipped:true,attempts:L.attempts,hints:L.hintsUsed,rude:L.rude,typed,clip:typed?null:curClip,...(sc.ai?{aiLine:sc.line}:{})});
+    aiStoryPrefetch(); aiStoryGo($("#skipsc"));
   };
 }
 
 function renderEnding(){
-  const e=L.ending==="A"?EP.endA:EP.endB;
+  const e=L.aiEnd||(L.ending==="A"?EP.endA:EP.endB);
   const sc=EP.scenes[EP.scenes.length-1];
   app.innerHTML=`<section class="view stack">${lessonHead()}
    <div class="ending">
@@ -6601,6 +6670,7 @@ function renderEnding(){
      <div class="bubble"><div class="who"><span>${EP.endWho}</span><button class="icon-btn" id="say">🔊 듣기</button></div>
        <div class="line zh">${F(e.line)}</div><div class="py">${F(e.py)}</div><div class="tr">${F(e.ko)}</div></div>
      <p>${F(e.text)}</p>
+     ${e.ai?`<p class="muted" style="font-size:12px;margin:0">🤖 내가 이야기 속에서 한 말에 맞춰 AI가 쓴 결말이에요. 가끔 틀릴 수 있어요.</p>`:""}
      ${L.ending==="B"?`<div class="sit"><span class="label">이렇게 말했다면</span><p>${EP.endNote}</p></div>`:""}
      <div class="teaser"><span class="label" style="color:inherit;opacity:.7">다음 화 예고</span><p style="font-weight:700">${EP.teaser}</p></div>
      <div class="row"><button class="btn" id="go">피드백 보기</button></div>
