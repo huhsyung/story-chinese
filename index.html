@@ -7292,9 +7292,9 @@ function aiErrMsg(e){
   const m=String(e&&(e.message||e.code)||"");
   if(/failed to fetch|dynamically imported|network|Load failed/i.test(m)) return "AI에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.";
   if(/app.?check/i.test(m))
-    return isTeacher()?"Firebase App Check 때문에 AI가 막혀 있어요. (자세한 내용: "+esc((AC_ERR||m).slice(0,300))+")":"지금은 AI 대화를 쓸 수 없어요. 교수님께 알려 주세요.";
+    return isTeacher()?"Firebase App Check 때문에 AI가 막혀 있어요. (자세한 내용: "+esc((AC_ERR||m).slice(0,300))+")":"지금은 AI를 쓸 수 없어요. 교수님께 알려 주세요. [원인: App Check · "+esc((AC_ERR||m).slice(0,120))+"]";
   if(/api-not-enabled|has not been used|disabled|PERMISSION_DENIED|403|firebasevertexai|generativelanguage/i.test(m))
-    return isTeacher()?"Firebase에서 AI 기능(AI Logic)이 아직 켜져 있지 않아요. 안내받은 순서대로 Firebase 콘솔에서 켜 주세요.":"지금은 AI 대화를 쓸 수 없어요. 교수님께 알려 주세요.";
+    return isTeacher()?"Firebase에서 AI 기능(AI Logic)이 아직 켜져 있지 않거나 권한이 없어요. (자세한 내용: "+esc(m.slice(0,300))+")":"지금은 AI를 쓸 수 없어요. 교수님께 알려 주세요. [원인: AI 권한 · "+esc(m.slice(0,120))+"]";
   if(/quota|429|RESOURCE_EXHAUSTED/i.test(m)) return "AI 사용량이 잠시 꽉 찼어요. 1분쯤 뒤에 다시 해 보세요.";
   return "AI가 대답하지 못했어요. 잠시 뒤 다시 해 보세요.";
 }
