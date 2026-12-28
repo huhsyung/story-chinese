@@ -5041,8 +5041,20 @@ function routeGain(a,g){
   if(!AC||AC.state!=="running"||Math.abs(g-1)<0.05){ if(g<1) a.volume=g; return; }
   try{const s=AC.createMediaElementSource(a),gn=AC.createGain();gn.gain.value=g;s.connect(gn);gn.connect(AC._lim);}catch(e){}
 }
-/* 2026-12-28 셩셩 요청: 입은 소리가 실제로 나기 시작할 때 움직여요(onplaying). 李教授 목소리 1은 다른 목소리보다 빨라서 MP3를 0.85배로 천천히 */
-const MP3_TEMPO={li1:0.85};
+/* 2026-12-28 셩셩 요청: 입은 소리가 실제로 들리기 시작할 때 움직여요(mouthWhenHeard).
+   李教授 목소리 1은 다른 목소리보다 빨라서 천천히: 대사마다 1초에 4글자쯤 되게(LI1_RATE), 표에 없으면 0.8배 */
+const MP3_TEMPO={li1:0.8};
+const LI1_RATE={"10uspox":0.73,"12zav8a":0.82,"13e4j2h":0.72,"14s5slx":0.77,"1574an5":0.9,"16hryuq":0.84,"16nyr7":0.83,"18a9vn7":0.72,"1ap1u0z":0.82,"1bu8giv":0.88,"1c1f2s5":0.81,"1c2gqo0":0.72,"1d2y76x":0.9,"1djs53r":0.75,"1dmv5w1":0.83,"1dubsfc":0.84,"1euslfb":0.9,"1g47w12":0.72,"1ijjqes":0.75,"1ku4vjd":0.79,"1mkonlk":0.9,"1nnrchw":0.9,"1o6vh5y":0.86,"1pv7im2":0.9,"1qjl0j8":0.72,"1rgx93e":0.72,"1teszjp":0.75,"1trrskp":0.87,"1uyyjly":0.72,"1vxyk16":0.75,"1wbi2co":0.79,"1x0v2nk":0.82,"1xah465":0.84,"1y9doh":0.72,"20f6vd":0.76,"4b0cha":0.72,"61mtjn":0.72,"6ojw6z":0.76,"7kmovv":0.9,"8klkll":0.72,"8z9kd":0.9,"9p3omy":0.83,"am1syi":0.81,"ayfndf":0.72,"b1727b":0.76,"cg7n31":0.84,"cmf0cd":0.86,"cs0xys":0.9,"egx54w":0.9,"fewlmh":0.72,"fi2osb":0.75,"gaitgn":0.82,"gajnpv":0.9,"gas1y":0.86,"h4jnxx":0.72,"i5pktj":0.72,"jcfjlp":0.84,"jn7dr8":0.9,"k7d14p":0.72,"ktrqn3":0.72,"nuj2g3":0.9,"o6yk4h":0.72,"ph0m1i":0.86,"ph5sux":0.72,"rkcuvt":0.79,"rkqehk":0.72,"ro8glp":0.89,"t8yfqj":0.72,"uetkzr":0.78,"uqju81":0.79,"ut96w0":0.72,"uumls2":0.85,"v5hf11":0.9,"vnln4u":0.9,"w1r3lo":0.85,"wd6gka":0.73,"wsnqv7":0.72,"yjmz1v":0.79,"ymxuvo":0.72};
+const mp3Tempo=(d,hk)=>d==="li1"&&LI1_RATE[hk]?LI1_RATE[hk]:(MP3_TEMPO[d]||1);
+/* 소리가 실제로 흘러나오기 시작한 뒤(재생 위치가 움직인 뒤 + 스피커 지연)에 입을 움직여요 */
+function mouthWhenHeard(a,tid,ms){
+  const lat=AC&&AC.state==="running"?((AC.outputLatency||0)+(AC.baseLatency||0)):0;
+  const t0=a.currentTime;
+  const chk=()=>{ if(tid!==talkSeq||a.ended) return;
+    if(a.currentTime-t0>0.04){ setTimeout(()=>{ if(tid===talkSeq&&!a.ended) talk(true,ms); },Math.min(400,lat*1000)); return; }
+    requestAnimationFrame(chk); };
+  requestAnimationFrame(chk);
+}
 function playMp3(who,hashes,slow,tid,fallback){
   const vi=voicePick(who), dir=VOICES[who][vi].dir;
   let k=0;
@@ -5053,12 +5065,12 @@ function playMp3(who,hashes,slow,tid,fallback){
     const src="audio/"+d+"/"+hk+".mp3", g=await loudGain(src);
     if(tid!==talkSeq) return;
     const a=new Audio(src); routeGain(a,g);
-    a.playbackRate=(slow?0.7:(S.mode==="beginner"?0.85:1))*(MP3_TEMPO[d]||1);
+    a.playbackRate=(slow?0.7:(S.mode==="beginner"?0.85:1))*mp3Tempo(d,hk);
     try{a.preservesPitch=true}catch(e){}
     curAudio=a;
     a.onended=next;
     a.onerror=()=>{if(tid===talkSeq){curAudio=null;fallback()}};
-    a.onplaying=()=>{if(tid===talkSeq)talk(true,30000)};
+    a.onplaying=()=>{if(tid===talkSeq)mouthWhenHeard(a,tid,30000)};
     a.play().catch(()=>{if(tid===talkSeq){curAudio=null;fallback()}});
   };
   next();
@@ -5068,9 +5080,15 @@ function playMp3(who,hashes,slow,tid,fallback){
    중계 서버(Cloudflare Worker)에 보내 학생이 고른 일레븐랩스 목소리로 바로 읽어요.
    API 키는 중계 서버에만 있어요. LIVE_TTS_URL이 비어 있거나, 로그인 전이거나, 실패하면 브라우저 목소리로 읽어요. */
 const LIVE_TTS_URL="https://story-chinese-voice.huhsyung79.workers.dev";
-const LIVE_TEMPO={driver1:1.1,driver3:1.1,officer1:1.1,chen1:1.21,wang2:1.21,li1:1.12,aunt1:1.32};
+const LIVE_TEMPO={driver1:1.1,driver3:1.1,officer1:1.1,chen1:1.21,wang2:1.21,li1:1.0,aunt1:1.32};
 const liveCache=new Map(); let liveWarned=false, liveOff=0;
-function liveText(text){return F(text).replace(/_+/g,"").replace(/○/g,"").replace(/\s+/g," ").trim()}
+/* 2026-12-28 셩셩 요청: 발음이 틀리게 나오는 글자는 소리 낼 때만 바꿔 읽어요(화면 글자는 그대로).
+   坏를 pī로 읽음 → 壞, 八十五를 '要八 / 十五'로 끊어 읽음 → 85, 嘿嘿를 이상하게 읽음 → 黑黑(hēihēi)
+   BAD_MP3: 이렇게 틀리게 녹음된 MP3. 이 대사는 MP3 대신 고친 글자로 바로 만들어 읽어요. */
+const SAYFIX=[[/坏/g,"壞"],[/八十五/g,"85"],[/嘿嘿/g,"黑黑"]];
+const sayFix=t=>SAYFIX.reduce((x,[re,to])=>x.replace(re,to),String(t));
+const BAD_MP3=new Set(["1kgkh47","1s87me","ce8tkx","14s7e0t","1s50ay9","t6d2ti","9p3omy","cmf0cd","o9t84g","92h29c"]);
+function liveText(text){return sayFix(F(text)).replace(/_+/g,"").replace(/○/g,"").replace(/\s+/g," ").trim()}
 async function liveFetch(dir,t){
   const k=dir+"|"+t; if(liveCache.has(k)) return liveCache.get(k);
   const tok=await user.getIdToken();
@@ -5101,7 +5119,7 @@ function liveSpeak(who,text,slow,fallback){
     curAudio=a;
     a.onended=()=>{if(tid===talkSeq){curAudio=null;talk(false)}};
     a.onerror=()=>{if(tid===talkSeq){curAudio=null;fallback()}};
-    a.onplaying=()=>{if(tid===talkSeq)talk(true,30000)};
+    a.onplaying=()=>{if(tid===talkSeq)mouthWhenHeard(a,tid,30000)};
     a.play().catch(()=>{if(tid===talkSeq){curAudio=null;fallback()}});
   }).catch(err=>{console.warn("[live-tts]",err&&err.message);if(tid===talkSeq)fallback()});
 }
@@ -5110,7 +5128,7 @@ function speak(text,slow,who){
   stopAudio();
   const w=who||"nar";
   if(voicePick(w)>=0){
-    const hs=mp3For(w,F(text));
+    let hs=mp3For(w,F(text)); if(hs&&hs.some(k=>BAD_MP3.has(k))) hs=null;
     /* 2026-12-08: 고른 목소리(2·3번)로 녹음이 없고 목소리 1 녹음만 있는 대사는, 목소리가 섞이지 않게 고른 목소리로 바로 만들어 읽음 */
     if(hs&&voicePick(w)>0&&hs.some(k=>!(AUDIO[w]||{})[k])&&liveReady()){ liveSpeak(w,text,slow,()=>{const t2=++talkSeq;playMp3(w,hs,slow,t2,()=>ttsSpeak(text,slow,who))}); return; }
     if(hs){ try{window.speechSynthesis&&window.speechSynthesis.cancel()}catch(e){}
@@ -5123,7 +5141,7 @@ function ttsSpeak(text,slow,who){
   try{
     const synth=window.speechSynthesis; if(!synth){ talk(true,600+String(text).length*240); return; }
     synth.cancel();
-    const u=new SpeechSynthesisUtterance(F(text).replace(/_+/g,"").replace(/○/g,""));
+    const u=new SpeechSynthesisUtterance(sayFix(F(text)).replace(/_+/g,"").replace(/○/g,""));
     u.lang="zh-CN";
     const cv=(CHARS[who]||{}).voice;
     u.rate=slow?0.55:(S.mode==="beginner"?0.75:1)*(cv?cv.rate:1);
@@ -6292,7 +6310,7 @@ function stepPrep(){
 
 /* ---------- 스토리 ---------- */
 let showPy=null, showKo=null;
-const LIMIT=10;
+const LIMIT=15; /* 2026-12-28 셩셩 요청: 대답 시간 10초 → 15초 */
 function stepStory(){
   if(L.ending) return renderEnding();
   const sc=scOf(L.scene);
@@ -6324,7 +6342,7 @@ function stepStory(){
       <div class="speakrow">
        <button class="mic" id="mic" aria-label="말하기 시작">🎤</button>
        <div class="speakinfo">
-        <span class="label" id="miclabel">마이크를 누르고 중국어로 말하세요 · 10초</span>
+        <span class="label" id="miclabel">마이크를 누르고 중국어로 말하세요 · 15초</span>
         <div class="timer" id="timer"><i id="timerbar"></i></div>
         <div class="heard" id="heard" aria-live="polite"></div>
        </div>
@@ -6380,7 +6398,7 @@ function drawHint(){
   const ms=$("#modelsay"); if(ms) ms.onclick=()=>speak(sc.model);
 }
 
-/* ---------- 음성 인식 (10초, 마지막 3초 카운트다운) ---------- */
+/* ---------- 음성 인식 (15초, 마지막 3초 카운트다운) ---------- */
 /* 말하는 동안 내 목소리도 녹음해서 피드백에서 다시 들을 수 있게 함 (이 화면에서만, 저장은 안 함) */
 let mrec=null, curClip=null, noClip=false, onSaid=null;
 try{noClip=localStorage.getItem("story-zh-noclip")==="1"}catch(e){}
@@ -6454,11 +6472,11 @@ function endUI(){
   const cd=$("#cd"); if(cd){cd.innerHTML="";delete cd.dataset.n}
   const tm=$("#timer"); if(tm) tm.classList.remove("late");
   const bar=$("#timerbar"); if(bar) bar.style.transform="scaleX(1)";
-  const ml=$("#miclabel"); if(ml) ml.textContent="마이크를 누르고 중국어로 말하세요 · 10초";
+  const ml=$("#miclabel"); if(ml) ml.textContent="마이크를 누르고 중국어로 말하세요 · 15초";
 }
 function finishSpeech(){
   const said=(finals||interim).trim();
-  if(!said){ $("#res").innerHTML=`<div class="result no">목소리가 들리지 않았어요. 마이크를 누르고 10초 안에 다시 말해 보세요.</div>`; return; }
+  if(!said){ $("#res").innerHTML=`<div class="result no">목소리가 들리지 않았어요. 마이크를 누르고 15초 안에 다시 말해 보세요.</div>`; return; }
   $("#heard").textContent=said;
   (onSaid||evaluate)(said,[said,...alts],false);
 }
@@ -6791,7 +6809,7 @@ function stepFree(){
     <p class="muted" style="font-size:13px">예문을 그대로 말하지 말고, 단어를 바꿔서 내 이야기로 만들어 보세요.</p>
     ${canSpeak?`<div class="speak" id="speakbox"><div class="speakrow">
        <button class="mic" id="mic" aria-label="말하기 시작">🎤</button>
-       <div class="speakinfo"><span class="label" id="miclabel">마이크를 누르고 중국어로 말하세요 · 10초</span>
+       <div class="speakinfo"><span class="label" id="miclabel">마이크를 누르고 중국어로 말하세요 · 15초</span>
         <div class="timer" id="timer"><i id="timerbar"></i></div><div class="heard" id="heard" aria-live="polite"></div></div>
        <div id="cd"></div></div>
       <button class="linkbtn" id="totype" type="button">말하기가 안 되면 입력해서 답하기</button></div>`
@@ -7333,7 +7351,7 @@ function renderAITalk(){
      ${ended?`<div class="result ok">대화가 끝났어요. 정리를 보고 마무리해요.</div><div class="row"><button class="btn" id="aisum">대화 정리 보기</button></div>`:canSpeak?`
      <div class="speak" id="speakbox"><div class="speakrow">
        <button class="mic" id="mic" aria-label="말하기 시작">🎤</button>
-       <div class="speakinfo"><span class="label" id="miclabel">마이크를 누르고 중국어로 말하세요 · 10초</span>
+       <div class="speakinfo"><span class="label" id="miclabel">마이크를 누르고 중국어로 말하세요 · 15초</span>
         <div class="timer" id="timer"><i id="timerbar"></i></div><div class="heard" id="heard" aria-live="polite"></div></div>
        <div id="cd"></div></div>
       <button class="linkbtn" id="totype" type="button">말하기가 안 되면 입력해서 답하기</button></div>`:`
