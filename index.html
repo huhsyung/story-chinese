@@ -2368,7 +2368,8 @@ const EPS={
    line:"你好你好！又见面了！我是二胡社的，我们社正在招新呢！你有兴趣吗？",py:"Nǐ hǎo nǐ hǎo! Yòu jiànmiàn le! Wǒ shì èrhú shè de, wǒmen shè zhèngzài zhāoxīn ne! Nǐ yǒu xìngqù ma?",ko:"안녕 안녕! 또 만났네! 나 얼후 동아리야, 지금 신입 모집 중이야! 관심 있어?",
    goal:"더 알고 싶다고 말하기",keys:["一下","了解","有兴趣","感兴趣","yixia","liaojie","没兴趣","没有兴趣","没什么兴趣","不感兴趣","不太感兴趣","不太有兴趣","不想参加","不想去","不想加入","不用了","算了","meixingqu","meiyouxingqu","buganxingqu","buxiangcanjia"],
    branches:[ /* 2026-12-28 셩셩: 관심 없다고 해도 한번 해 보라며 넘어가게 · 새 대사 [검수 필요] */
-    {keys:["没兴趣","没有兴趣","没什么兴趣","不感兴趣","不太感兴趣","不太有兴趣","不想参加","不想去","不想加入","不用了","算了","meixingqu","meiyouxingqu","buganxingqu","buxiangcanjia"],pass:["啊？别这样嘛！没关系，你先来试一次，不喜欢再走！","Á? Bié zhèyàng ma! Méi guānxi, nǐ xiān lái shì yí cì, bù xǐhuan zài zǒu!","에이, 그러지 말고! 괜찮아, 일단 한 번 와 봐. 별로면 그때 가도 돼!"]}],
+    {keys:["没兴趣","没有兴趣","没什么兴趣","不感兴趣","不太感兴趣","不太有兴趣","不想参加","不想去","不想加入","不用了","算了","meixingqu","meiyouxingqu","buganxingqu","buxiangcanjia"],pass:["啊？别这样嘛！没关系，你先来试一次，不喜欢再走！","Á? Bié zhèyàng ma! Méi guānxi, nǐ xiān lái shì yí cì, bù xǐhuan zài zǒu!","에이, 그러지 말고! 괜찮아, 일단 한 번 와 봐. 별로면 그때 가도 돼!"],
+     better:["不好意思，我对二胡不太感兴趣。","Bù hǎoyìsi, wǒ duì èrhú bú tài gǎn xìngqù.","미안, 나는 얼후에 별로 관심이 없어."]} /* better 문장도 [검수 필요] */],
    frame:"有兴趣！我想了解___。",model:"有兴趣！我想了解一下。",modelPy:"Yǒu xìngqù! Wǒ xiǎng liǎojiě yíxià.",
    hintWord:"了解 liǎojiě (알다, 알아보다) · 一下 yíxià (좀, 잠깐)",hintWordMid:"'我想 + 동사 + 一下'로 좀 알아보고 싶다고 말해 보세요.",
    pass:["太好了！我们社可好玩儿了！","Tài hǎo le! Wǒmen shè kě hǎowánr le!","잘됐다! 우리 동아리 진짜 재밌어!"]},
@@ -2388,7 +2389,7 @@ const EPS={
    check:t=>/可以|能|keyi|neng/.test(t)&&/吗|ma$/.test(t)?"pass":/可以|keyi/.test(t)?"pass":/不会|没学过|没拉过|不太会|没有学过|buhui|meixueguo|meilaguo/.test(t)?"pass":"fail",
    branches:[ /* 2026-12-28 셩셩: '얼후 할 줄 몰라'도 맞는 대답 → 王浩然이 가르쳐 주겠다며 넘어감 · 새 대사 [검수 필요] */
     {keys:["可以","能","试试","keyi","neng"]},
-    {keys:["不会","没学过","没拉过","不太会","没有学过","buhui","meixueguo","meilaguo"],pass:["没关系！不会可以学嘛。来，你先试试，我教你！","Méi guānxi! Bú huì kěyǐ xué ma. Lái, nǐ xiān shìshi, wǒ jiāo nǐ!","괜찮아! 모르면 배우면 되지. 자, 먼저 해 봐, 내가 가르쳐 줄게!"]}],
+    {keys:["不会","没学过","没拉过","不太会","没有学过","buhui","meixueguo","meilaguo"],better:["我没学过二胡。我可以先试试吗？","Wǒ méi xuéguo èrhú. Wǒ kěyǐ xiān shìshi ma?","얼후 배워 본 적 없어. 먼저 해 봐도 돼?"],pass:["没关系！不会可以学嘛。来，你先试试，我教你！","Méi guānxi! Bú huì kěyǐ xué ma. Lái, nǐ xiān shìshi, wǒ jiāo nǐ!","괜찮아! 모르면 배우면 되지. 자, 먼저 해 봐, 내가 가르쳐 줄게!"]}],
    frame:"我没学过。我___先试试吗？",model:"我没学过二胡。我可以先试试吗？",modelPy:"Wǒ méi xuéguo èrhú. Wǒ kěyǐ xiān shìshi ma?",
    hintWord:"没学过 méi xuéguo (배운 적 없다) · 可以 kěyǐ (~해도 된다) · 试试 shìshi (해 보다)",hintWordMid:"'我可以 + 하고 싶은 일 + 吗？'로 허락을 구해 보세요.",
    pass:["当然可以！来，我教你！","Dāngrán kěyǐ! Lái, wǒ jiāo nǐ!","당연하지! 자, 내가 가르쳐 줄게!"]}
@@ -6485,7 +6486,7 @@ function evaluate(said,candidates,typed){
     const bc=canon(norm(numZh(best)),sceneVoc(sc)); /* 비슷한 소리로 받아 적은 글자(为辣→微辣)를 고친 문장으로 학생 말에 맞춘 대답을 고름 */
     if(sc.memo){ memoTake(sc.memo,best); memoTake(sc.memo,bc); }
     const br=pickBranch(sc,bc)||pickBranch(sc,best), ps=(br&&br.pass)||sc.pass;
-    scenePass(sc,said,typed,ps,null);
+    scenePass(sc,said,typed,ps,null,br);
     return;
   }
   if(verdict==="fail"&&candidates.some(c=>RUDE_WORDS.test(nd(c)))) verdict="rude";
@@ -6497,14 +6498,16 @@ function evaluate(said,candidates,typed){
   sceneFail(sc,said,typed,verdict,ot,"");
 }
 /* 통과 화면 (정해진 답이든 AI가 인정한 답이든 같은 모양) */
-function scenePass(sc,said,typed,ps,ai){
+function scenePass(sc,said,typed,ps,ai,br){
+  /* 2026-12-28: 학생 말에 맞춘 대답(branch)이 나왔으면 모범 답안 대신 그 뜻에 맞는 표현(br.better)을 보여 줌. 없으면 안 보여 줌 */
+  const alt=br&&br.pass?(br.better||null):[sc.model,sc.modelPy||""];
   const res=$("#res");
   const how=L.showModel?"model":L.attempts===1?"first":"retry";
   L.log.push({answer:said,how,attempts:L.attempts,hints:L.hintsUsed,rude:L.rude,typed,clip:typed?null:curClip,reply:ps[0],...(ai?{ai:true}:{}),...(sc.ai?{aiLine:sc.line}:{})});
   setExpr(ai&&ai.expr&&/^(happy|normal|surprised)$/.test(ai.expr)?ai.expr:"happy");
   const better=ai&&ai.better&&ai.better.zh?ai.better:null;
   res.innerHTML=`<div class="result ok"><b>통과!</b> ${F(sc.who)}: <span class="zh">${F(ps[0])}</span> <span class="py">${F(ps[1])}</span><br><span>${F(ps[2])}</span>${ai?`<br><span class="muted" style="font-size:12px">🤖 내 말에 맞춰 AI가 만든 대답이에요. 가끔 틀릴 수 있어요.</span>`:""}</div>
-    ${!ai&&said&&!nearModel(sc,said)&&sc.model?`<div class="hintbox" style="margin-top:8px"><div><b>📘 이렇게도 말할 수 있어요</b> · <span class="zh" style="font-size:18px">${F(sc.model)}</span> <span class="py">${F(sc.modelPy||"")}</span></div></div>`:""}
+    ${!ai&&said&&alt&&alt[0]&&!nearModel({...sc,model:alt[0]},said)?`<div class="hintbox" style="margin-top:8px"><div><b>📘 이렇게도 말할 수 있어요</b> · <span class="zh" style="font-size:18px">${F(alt[0])}</span> <span class="py">${F(alt[1]||"")}</span>${alt[2]?`<br><span>${F(alt[2])}</span>`:""}</div></div>`:""}
     ${ai?`<div class="hintbox" style="margin-top:8px"><div><b>잘 통했어요!</b> ${esc(ai.feedback||"정해진 답과 달라도 상황에 맞는 중국어예요.")}</div>
       ${better?`<div><b>💡 이런 표현이 더 좋아요</b> · <span class="zh" style="font-size:18px">${esc(better.zh)}</span> <button class="icon-btn" id="bettersay">🔊</button> <span class="py">${esc(better.py||"")}</span><br><span>${esc(better.ko||"")}</span>${better.why?`<br><span class="muted">${esc(better.why)}</span>`:""}</div>`:""}</div>`:""}
     <div class="row" style="margin-top:10px"><button class="btn" id="nextsc">${L.scene<EP.scenes.length-1?"다음 장면":"결말 보기"}</button></div>`;
@@ -6556,7 +6559,7 @@ Answer JSON only: {"ok":bool,"heard":"best reading of learner's sentence","reply
 const scOf=i=>{const s=EP.scenes[i],o=L&&L.aiOv&&L.aiOv[i];return o?{...s,...o}:s};
 const aiStoryOn=()=>!!(EP&&EP.aiStory&&isCloud()&&navigator.onLine!==false); /* AI 판정이 한 번 실패해 쉬는 중(5분)이어도 이야기 잇기는 계속 시도 */
 /* 교사에게만: 다음 대사를 AI가 만드는 중인지·됐는지·안 됐는지 통과 화면 아래에 작게 보여 줌 (확인용) */
-function aiStoryStat(msg,r){ if(!isTeacher()) return; r=r||$("#res"); if(!r||!document.body.contains(r)) return; let el=r.querySelector("#aistat"); if(!el){ r.insertAdjacentHTML("beforeend",`<div class="muted" id="aistat" style="font-size:12px;margin-top:6px"></div>`); el=r.querySelector("#aistat"); } el.textContent="(교사에게만 보임) "+msg; }
+function aiStoryStat(msg,r){ r=r||$("#res"); if(!r||!document.body.contains(r)) return; let el=r.querySelector("#aistat"); if(!el){ r.insertAdjacentHTML("beforeend",`<div class="muted" id="aistat" style="font-size:12px;margin-top:6px"></div>`); el=r.querySelector("#aistat"); } el.textContent=msg; }
 const aiClean=t=>String(t||"").replace(/[<>&{}]/g,"").trim().slice(0,200);
 const aiTimed=(task,ms)=>Promise.race([aiAsk(task),new Promise((_,no)=>setTimeout(()=>no(new Error("AI timeout")),ms))]);
 let aiNext=null; /* 미리 받아 오는 다음 대사 {ep,k,p} */
@@ -6567,10 +6570,10 @@ const aiStoryPlan=()=>EP.scenes.map((s,i)=>({scene:i+1,goal:s.goal,original_line
 function aiStoryPrefetch(){
   aiNext=null;
   if(!EP||!EP.aiStory) return;
-  if(!aiStoryOn()){ aiStoryStat("🤖 AI 이야기 잇기 꺼짐: "+(!isCloud()?"로그인 안 됨":"인터넷 연결 없음")+" → 원래 대사로 이어 가요."); return; }
+  if(!aiStoryOn()){ if(isTeacher()) aiStoryStat("(교사에게만 보임) 🤖 AI 이야기 잇기 꺼짐: "+(!isCloud()?"로그인 안 됨":"인터넷 연결 없음")+" → 원래 대사로 이어 가요."); return; }
   const k=L.scene+1, nm=k<EP.scenes.length?"다음 장면 대사":"결말", p=k<EP.scenes.length?aiStoryNext(k):aiStoryEnd();
   const r0=$("#res"); aiStoryStat(`🤖 AI가 ${nm}를 내 말에 맞춰 만드는 중…`,r0);
-  p.then(()=>aiStoryStat(`🤖 AI가 ${nm}를 만들었어요.`,r0),e=>aiStoryStat(`🤖 AI가 ${nm}를 못 만들었어요 (${aiErrMsg(e)}) → 원래 대사로 이어 가요.`,r0));
+  p.then(()=>aiStoryStat(`🤖 AI가 ${nm}를 만들었어요.`,r0),e=>aiStoryStat(`🤖 AI가 ${nm}를 못 만들어서 원래 이야기로 이어 가요.${isTeacher()?" (교사에게만 보임: "+aiErrMsg(e)+")":""}`,r0));
   aiNext={ep:L.ep,k,p};
 }
 async function aiStoryNext(k){
