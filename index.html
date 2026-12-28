@@ -7230,7 +7230,7 @@ const MK_BG=[["taxi","택시 안"],["airport","공항"],["gate","학교 정문"]
    ※ AI가 만든 중국어는 검수되지 않은 문장이라 가끔 틀릴 수 있음 (화면에 안내).
    인터넷 주소가 아닌 파일로 열었을 때는 '미리보기용 가짜 대답'으로 화면만 보여 줌. */
 const AI_SDK="https://www.gstatic.com/firebasejs/12.19.0/";
-const AI_MODELS=["gemini-3.6-flash","gemini-2.5-flash"]; /* 앞의 것이 안 되면 다음 것을 씀 */
+const AI_MODELS=["gemini-3.5-flash-lite","gemini-3.5-flash"]; /* 2026-12-28: 3.6-flash는 없고 2.5-flash는 "새 사용자에게 더 이상 제공 안 함(404)" → Google이 권한 3.5-flash-lite부터. 앞의 것이 안 되면 다음 것 */ /* 앞의 것이 안 되면 다음 것을 씀 */
 const AI_MAX_TURNS=8;
 const APPCHECK_SITE_KEY="6Ldp81IuAAAAAHI6aEIGXyfADDYxMP52z7DJUUbC"; /* Fraud Defense(reCAPTCHA Enterprise) 키 ID (공개돼도 되는 값) */
 const AI_EXAMPLES=["카페에서 아이스 아메리카노 주문하기","길을 잃어서 지하철역 가는 길 묻기","병원에서 배가 아프다고 말하기","택배가 안 와서 택배 회사에 전화하기","친구 생일 파티에 초대하기","옷 가게에서 더 작은 사이즈 달라고 하기"];
@@ -7272,7 +7272,7 @@ Always answer with a single JSON object only, no markdown.`;
 async function aiAsk(task){
   if(aiDemo) return aiFake(task);
   const m=await aiModel();
-  let lastErr=null;
+  let lastErr=null; const errs=[];
   for(let i=m.i;i<AI_MODELS.length;i++){
     try{
       const t0=Date.now(); let r;
@@ -7282,8 +7282,11 @@ async function aiAsk(task){
       m.i=i;
       const t=r.response.text().trim().replace(/^```(json)?|```$/g,"");
       return JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
-    }catch(e){ lastErr=e; if(!/not.?found|404|not supported|is not found|429|quota|RESOURCE_EXHAUSTED|503|overloaded|UNAVAILABLE/i.test(String(e&&e.message))) break; /* 한도·과부하면 다음 모델로 */ }
+    }catch(e){ lastErr=e; const msg=String(e&&e.message||e); errs.push(AI_MODELS[i]+": "+msg.replace(/^.*generateContent:\s*/,"").slice(0,160));
+      if(/not.?found|404|not supported|is not found|no longer available/i.test(msg)&&i===m.i&&i<AI_MODELS.length-1) m.i=i+1; /* 없는 모델은 다음부터 건너뜀 */
+      if(!/not.?found|404|not supported|is not found|no longer available|429|quota|RESOURCE_EXHAUSTED|503|overloaded|UNAVAILABLE/i.test(msg)) break; /* 한도·과부하·없는 모델이면 다음 모델로 */ }
   }
+  if(lastErr&&errs.length>1){ const e2=new Error(errs.join(" / ")); e2.code=lastErr.code; throw e2; } /* 모델마다 실패 이유를 다 보여 줌 */
   throw lastErr||new Error("AI");
 }
 /* 미리보기용 가짜 대답 (파일로 열었을 때만) */
@@ -7306,6 +7309,8 @@ function aiErrMsg(e){
   if(/failed to fetch|dynamically imported|network|Load failed/i.test(m)) return "AI에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.";
   if(/app.?check/i.test(m))
     return isTeacher()?"Firebase App Check 때문에 AI가 막혀 있어요. (자세한 내용: "+esc((AC_ERR||m).slice(0,300))+")":"지금은 AI를 쓸 수 없어요. 교수님께 알려 주세요. [원인: App Check · "+esc((AC_ERR||m).slice(0,120))+"]";
+  if(/no longer available|404|not.?found/i.test(m)&&/model/i.test(m))
+    return "AI 모델 이름이 바뀌어서 대답하지 못했어요. 교수님께 알려 주세요. [원인: "+esc(m.slice(0,200))+"]";
   if(/api-not-enabled|has not been used|disabled|PERMISSION_DENIED|403|firebasevertexai|generativelanguage/i.test(m))
     return isTeacher()?"Firebase에서 AI 기능(AI Logic)이 아직 켜져 있지 않거나 권한이 없어요. (자세한 내용: "+esc(m.slice(0,300))+")":"지금은 AI를 쓸 수 없어요. 교수님께 알려 주세요. [원인: AI 권한 · "+esc(m.slice(0,120))+"]";
   if(/quota|429|RESOURCE_EXHAUSTED/i.test(m)) return "AI 사용량이 잠시 꽉 찼어요. 1분쯤 뒤에 다시 해 보세요.";
