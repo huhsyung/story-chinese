@@ -756,6 +756,15 @@ nav .navdrop-menu button[aria-current="page"]{background:var(--accent-soft);colo
 #privacyDlg h2{font-size:20px;margin:0 0 4px}#privacyDlg h3{font-size:15px;margin:18px 0 4px}
 #privacyDlg ul{margin:4px 0;padding-left:20px}#privacyDlg .muted{color:var(--sub);font-size:13px}
 #privacyDlg .x{position:sticky;top:0;float:right;border:0;background:var(--surface2);color:var(--ink);border-radius:999px;width:34px;height:34px;font-size:18px;cursor:pointer}
+.dcard.weak{grid-column:1/-1}
+.wlist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.witem{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.wtip{background:rgba(229,98,63,.07);border-radius:10px;padding:8px 12px;margin-top:6px}
+.wtip ul{margin:4px 0 0;padding-left:18px;font-size:13.5px;line-height:1.55}
+.wex{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px dashed var(--line)}
+.wex:first-of-type{border-top:0}
+.wex .icon-btn{white-space:nowrap;flex:none}
+@media (max-width:900px){.wlist{grid-template-columns:1fr}}
 </style>
 </head><body>
 
@@ -6203,6 +6212,7 @@ function renderRecord(){
      <p class="muted" style="font-size:12px;margin:0">점수 기준: 첫 시도 통과 10점 · 다시 시도해서 통과 6점 · 모범 답안 보고 통과 2점 · 힌트 1회 −1점</p></div>
     <div class="dcard c6"><h3>최근 완료한 학습</h3>
      <div class="plist">${items.slice(0,10).map(x=>`<div class="prow"><span class="ava" style="background:${x.c};font-size:11px">${x.k}</span><div style="min-width:0"><div class="nm">${esc(x.t)}</div><div class="meta">${esc(x.d||"")}</div></div><div class="pct">${esc(x.s)}</div></div>`).join("")||'<p class="muted">아직 마친 학습이 없어요. 1화부터 시작해 보세요.</p>'}</div></div>
+    ${weakCard()}
     <div class="dcard"><h3>나의 방문 기록</h3><p class="sub">앱에 들어온 날짜와 시간${vv.length>30?" (최근 30번)":""}</p>
      <div class="vchips">${vv.slice(0,30).map(v=>`<span>${fmtDay(v)} (${WD[v.getDay()]}) ${hhmm(v)}</span>`).join("")||`<span>${isCloud()?"이번 접속부터 기록돼요.":"로그인하면 방문 기록이 저장돼요."}</span>`}</div></div>
    </div>
@@ -6221,6 +6231,68 @@ function renderRecord(){
    </div>
   </section>`;
   app.querySelectorAll("[data-again]").forEach(b=>b.onclick=()=>startLesson(+b.dataset.again,true));
+}
+/* 2026-12-28 셩셩 요청: 학습이 쌓일수록 내가 주로 틀리는 부분 + 맞는 공부법 (AI 없이, 저장된 기록만 세어서 계산) */
+const WEAK_TIPS={
+ speak:{t:"스스로 말하기",d:"말하기 실전에서 모범 답안을 보거나 넘어간 장면",
+  m:["실전에 들어가기 전, 예습 표현을 🔊로 듣고 소리 내어 3번씩 따라 말해요.","막힌 장면의 모범 답안을 공책에 한 번 써 보고, 그 화를 '다시 학습하기'로 모범 답안 없이 말해 봐요.","문장이 길면 앞부분(누구에게·무엇을)만이라도 먼저 말하는 연습부터 해요."]},
+ retry:{t:"한 번에 말하기",d:"첫 시도에 통과하지 못하고 다시 시도한 장면",
+  m:["상황 설명을 끝까지 읽고 '상대가 나에게 원하는 것'을 먼저 생각한 뒤 말해요.","10초 안에 완벽한 문장보다 짧고 정확한 문장을 먼저 말해요.","말하기 전에 예습에서 배운 문형 틀(빈칸 문장)을 떠올려 거기에 낱말만 넣어요."]},
+ hint:{t:"힌트 없이 말하기",d:"힌트를 눌러야 말할 수 있었던 장면",
+  m:["힌트를 누르기 전에 3초만 예습 표현 목록을 떠올려 봐요.","'나만의 표현장'에서 뜻만 보고 중국어를 말해 보는 연습을 해요.","같은 화를 다시 할 때는 힌트 없이 끝까지 도전해 봐요."]},
+ rude:{t:"예의 있는 말투",d:"명령조로 들려 '명령조 주의'를 받은 장면",
+  m:["부탁할 때는 문장 앞에 请이나 麻烦你를 붙이는 습관을 들여요.","상대가 선생님·어른·처음 보는 사람인지 먼저 생각하고 말해요.","예습에 나온 공손한 표현을 따로 모아 소리 내어 읽어 봐요."]},
+ L:{t:"듣기",d:"복습 퀴즈의 듣기 문제",
+  m:["처음에는 글자를 보지 말고 소리만 두 번 들은 뒤 답을 골라요.","틀린 문제는 문장을 다시 들으며 들리는 낱말을 하나씩 받아 적어요.","하루 5분, 예습 표현의 🔊 소리를 듣고 따라 말하기를 해요."]},
+ O:{t:"어순 (낱말 순서)",d:"복습 퀴즈의 문장 순서 맞추기",
+  m:["중국어 기본 순서 '누가 + 언제 + 어디서 + 무엇을 한다'를 기억해요. 시간과 장소는 동사 앞에 와요.","정답 문장을 통째로 3번 소리 내어 읽어서 순서를 입에 익혀요.","문장을 만들 때 동사를 먼저 찾고, 그 앞뒤에 무엇이 오는지 생각해요."]},
+ C:{t:"표현 고르기",d:"복습 퀴즈의 표현·뜻 고르기 문제",
+  m:["비슷한 표현은 '누구에게, 어떤 상황에서' 쓰는지와 함께 외워요.","'나만의 표현장'에서 중국어를 가리고 뜻만 보고 맞혀 봐요.","틀린 문제는 다른 보기들이 왜 안 되는지도 한 번씩 읽어 봐요."]},
+ Q:{t:"복습 퀴즈",d:"복습 퀴즈 문제",
+  m:["화를 마친 뒤 하루 지나서 복습 퀴즈를 한 번 더 풀어 봐요.","틀린 문제의 정답 문장을 소리 내어 읽고 공책에 적어요."]},
+ free:{t:"오늘의 문형으로 문장 만들기",d:"'나만의 문장'에서 그날 배운 문형을 쓰지 못한 경우",
+  m:["그날 배운 문형으로 나에 대한 문장을 3개 만들어 봐요 (내 이름, 학교, 좋아하는 것).","문법 과목에서 같은 문형을 다시 보고 예문을 소리 내어 읽어요.","예문에서 낱말 하나만 바꿔 새 문장을 만드는 것부터 시작해요."]},
+ gram:{t:"문법 문제",d:"문법 과목 문제",
+  m:["점수가 낮은 문법 과를 다시 풀고, 틀린 문형의 예문을 소리 내어 읽어요.","문형 틀(빈칸 문장)을 외운 뒤 빈칸에 다른 낱말을 넣어 봐요."]},
+ mic:{t:"소리 내어 말하기",d:"마이크 대신 글자로 입력해서 대답한 장면",
+  m:["조용한 곳에서 🎤로 말해 보세요. 또박또박, 조금 천천히 말하면 더 잘 알아들어요.","모범 답안을 🔊로 듣고 성조를 따라 하며 말해 봐요."]}
+};
+function weakStats(st){
+  st=st||S;const eps=st.eps||{};const A={};const add=(k,bad,tot,ex)=>{const a=A[k]=A[k]||{k,bad:0,tot:0,ex:[]};a.bad+=bad;a.tot+=tot;if(ex)a.ex.push(ex)};
+  let nEp=0;
+  Object.keys(eps).map(Number).filter(n=>eps[n]&&eps[n].done&&EPS[n]).sort((a,b)=>(koDate(eps[b].date)||0)-(koDate(eps[a].date)||0)).forEach(n=>{
+    const r=eps[n],ep=EPS[n];nEp++;
+    (r.log||[]).forEach((l,i)=>{const sc=ep.scenes[i]||{};const miss=l.how==="model"||!!l.skipped;
+      add("speak",miss?1:0,1,miss?{n,i,goal:sc.goal,model:sc.model,py:sc.modelPy}:null);
+      add("retry",l.how==="retry"?1:0,miss?0:1);
+      add("hint",l.hints>0?1:0,1);
+      add("rude",l.rude?1:0,1);
+      add("mic",l.typed?1:0,1);});
+    if(r.qres){[...r.qres].forEach(c=>{if(!c)return;const k=c.toUpperCase();add(k,c===k?0:1,1)});}
+    else if(r.qmax){const qn=(r.qmax||1)-1,ok=Math.min(qn,(r.quiz||0)-(r.free&&r.free.ok?1:0));add("Q",Math.max(0,qn-ok),qn);}
+    if(r.free) add("free",r.free.ok?0:1,1);
+  });
+  Object.values(st.gram||{}).forEach(g=>{if(g&&g.done&&g.max) add("gram",g.max-(g.score||0),g.max)});
+  const list=Object.values(A).filter(a=>a.tot>0).map(a=>({...a,rate:a.bad/a.tot}))
+    .filter(a=>a.bad>0&&a.tot>=2&&a.rate>=(a.k==="rude"?0.1:0.25)&&(a.k!=="mic"||a.rate>=0.5))
+    .sort((x,y)=>y.rate-x.rate||y.bad-x.bad);
+  return {nEp,list};
+}
+function weakCard(){
+  const {nEp,list}=weakStats();
+  const head=`<h3>내가 자주 틀리는 부분</h3><p class="sub">${nEp?`마친 회화 ${nEp}화의 기록으로 계산했어요.${nEp<3?" 학습이 쌓일수록 더 정확해져요.":""}`:"회화를 한 화 마치면 여기에 내가 자주 틀리는 부분과 공부법이 나와요."}</p>`;
+  if(!nEp) return `<div class="dcard weak">${head}</div>`;
+  if(!list.length) return `<div class="dcard weak">${head}<p style="margin:0">👏 지금까지 눈에 띄게 자주 틀리는 부분이 없어요. 다음 화로 계속 나아가 보세요!</p></div>`;
+  const top=list.slice(0,3);
+  const sp=list.find(a=>a.k==="speak");const ex=sp?sp.ex.slice(0,3):[];
+  return `<div class="dcard weak">${head}
+   <div class="wlist">${top.map((a,j)=>{const w=WEAK_TIPS[a.k],pct=Math.round(a.rate*100);return `<div class="witem">
+     <div class="row" style="justify-content:space-between"><b>${j+1}. ${w.t}</b><span class="muted">${a.tot}번 중 ${a.bad}번 · ${pct}%</span></div>
+     <div class="pbar"><i style="width:${Math.max(pct,3)}%;background:#e5623f"></i></div>
+     <p class="muted" style="font-size:13px;margin:2px 0 0">${w.d}</p>
+     <div class="wtip"><span class="label">이렇게 공부해 보세요</span><ul>${w.m.map(x=>`<li>${x}</li>`).join("")}</ul></div></div>`}).join("")}</div>
+   ${ex.length?`<div class="wtip"><span class="label">최근에 막힌 장면 · 모범 답안</span>${ex.map(e=>`<div class="wex"><div style="min-width:0"><div style="font-size:13px">${epLabel(e.n)}화 ${esc(EPS[e.n].title)} · ${esc(e.goal||"")}</div>${e.model?`<div class="zh" style="font-weight:700">${F(e.model)}</div>${e.py?`<div class="py" style="font-size:12px">${F(e.py)}</div>`:""}`:""}</div><button class="icon-btn" data-again="${e.n}">다시 하기</button></div>`).join("")}</div>`:""}
+  </div>`;
 }
 
 /* ================= 차시 진행 ================= */
@@ -6874,6 +6946,7 @@ function stepQuiz(){
   const q=EP.quiz[L.quizIdx];
   if(!L.quizState) L.quizState={answered:false,picked:[],correct:false};
   const st=L.quizState;
+  if(st.answered){const k=q.type==="listen"?"L":q.type==="order"?"O":"C";L.qres=L.qres||[];L.qres[L.quizIdx]=st.correct?k:k.toLowerCase();}
   let body="";
   if(q.type==="order"){
     body=`<div class="slot" aria-label="만든 문장">${st.picked.map(i=>`<span class="tile">${q.tiles[i]}</span>`).join("")||'<span class="muted">아래 낱말을 순서대로 누르세요</span>'}</div>
@@ -6907,7 +6980,7 @@ function finish(){
   const d=new Date(); const date=`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;
   const fk=L.free&&L.free.keep;
   const free=fk?{text:fk.text,ok:!!fk.ok,pattern:fk.ok?GRS()[fk.i].pattern:"",typed:!!fk.typed}:null;
-  S.eps[L.ep]={done:true,best:Math.max(total,prev&&prev.best||0),last:total,quiz:L.quizScore,qmax:EP.quiz.length+1,ending:L.ending,log:L.log.map(({clip,...x})=>x),achieved,date,free};
+  S.eps[L.ep]={done:true,best:Math.max(total,prev&&prev.best||0),last:total,quiz:L.quizScore,qmax:EP.quiz.length+1,ending:L.ending,log:L.log.map(({clip,...x})=>x),achieved,date,free,qres:(L.qres||[]).map(x=>x||"").join("")};
   EP.prep.forEach(p=>{const x=[F(p[0]),F(p[1]),F(p[2])]; if(!S.expressions.some(y=>y[0]===x[0])) S.expressions.push(x)});
   S.cur=null;
   save();
