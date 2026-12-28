@@ -6537,7 +6537,7 @@ function scenePass(sc,said,typed,ps,ai,br){
   L.log.push({answer:said,how,attempts:L.attempts,hints:L.hintsUsed,rude:L.rude,typed,clip:typed?null:curClip,reply:ps[0],...(ai?{ai:true}:{}),...(sc.ai?{aiLine:sc.line}:{})});
   setExpr(ai&&ai.expr&&/^(happy|normal|surprised)$/.test(ai.expr)?ai.expr:"happy");
   const better=ai&&ai.better&&ai.better.zh?ai.better:null;
-  res.innerHTML=`<div class="result ok"><b>통과!</b> ${F(sc.who)}: <span class="zh">${F(ps[0])}</span> <span class="py">${F(ps[1])}</span><br><span>${F(ps[2])}</span>${ai?`<br><span class="muted" style="font-size:12px">🤖 내 말에 맞춰 AI가 만든 대답이에요. 가끔 틀릴 수 있어요.</span>`:""}</div>
+  res.innerHTML=`<div class="result ok"><b>통과!</b> ${F(sc.who)}: <span class="zh">${F(ps[0])}</span> <span class="py">${F(ps[1])}</span><br><span>${F(ps[2])}</span>${ai?`<br><span class="muted" style="font-size:12px">🤖 내 말에 맞춰 AI가 만든 대답이에요. 가끔 틀릴 수 있어요.</span>${aiUseNote()}`:""}</div>
     ${!ai&&said&&alt&&alt[0]&&!nearModel({...sc,model:alt[0]},said)?`<div class="hintbox" style="margin-top:8px"><div><b>📘 이렇게도 말할 수 있어요</b> · <span class="zh" style="font-size:18px">${F(alt[0])}</span> <span class="py">${F(alt[1]||"")}</span>${alt[2]?`<br><span>${F(alt[2])}</span>`:""}</div></div>`:""}
     ${ai?`<div class="hintbox" style="margin-top:8px"><div><b>잘 통했어요!</b> ${esc(ai.feedback||"정해진 답과 달라도 상황에 맞는 중국어예요.")}</div>
       ${better?`<div><b>💡 이런 표현이 더 좋아요</b> · <span class="zh" style="font-size:18px">${esc(better.zh)}</span> <button class="icon-btn" id="bettersay">🔊</button> <span class="py">${esc(better.py||"")}</span><br><span>${esc(better.ko||"")}</span>${better.why?`<br><span class="muted">${esc(better.why)}</span>`:""}</div>`:""}</div>`:""}
@@ -6621,7 +6621,7 @@ function aiStoryPrefetch(){
   if(!aiStoryOn()){ if(isTeacher()) aiStoryStat("(교사에게만 보임) 🤖 AI 이야기 잇기 꺼짐: "+(!isCloud()?"로그인 안 됨":"인터넷 연결 없음")+" → 원래 대사로 이어 가요."); return; }
   const k=L.scene+1, nm=k<EP.scenes.length?"다음 장면 대사":"결말", p=k<EP.scenes.length?aiStoryNext(k):aiStoryEnd();
   const r0=$("#res"); aiStoryStat(`🤖 AI가 ${nm}를 내 말에 맞춰 만드는 중…`,r0);
-  p.then(()=>aiStoryStat(`🤖 AI가 ${nm}를 만들었어요.`,r0),e=>aiStoryStat(`🤖 AI가 ${nm}를 못 만들어서 원래 이야기로 이어 가요. (${aiErrMsg(e)})`,r0));
+  p.then(()=>aiStoryStat(`🤖 AI가 ${nm}를 만들었어요. · 🔢 ${aiUseText()}`,r0),e=>aiStoryStat(`🤖 AI가 ${nm}를 못 만들어서 원래 이야기로 이어 가요. (${aiErrMsg(e)})`,r0));
   aiNext={ep:L.ep,k,p};
 }
 async function aiStoryNext(k){
@@ -7269,8 +7269,19 @@ ${cast}
 Backgrounds ("bg"): ${MK_BG.map(b=>b[0]+"="+b[1]).join(", ")}.
 Always answer with a single JSON object only, no markdown.`;
 }
+/* 2026-12-28 셩셩: 돈이 안 나가게, 수강생 30명 기준으로 하루 AI 횟수를 알려 줌 (막지는 않음).
+   무료 한도는 프로젝트 전체 하루 약 500번(외부 관찰값) → 30명이면 한 사람 하루 15번쯤. 한도는 미국 서부 자정(한국 오후 5시, 여름 4시)에 다시 참.
+   이 기기·이 계정에서 부른 횟수만 셈 (localStorage). */
+const AI_DAY_LIMIT=15;
+const aiDay=()=>{try{return new Date().toLocaleDateString("en-CA",{timeZone:"America/Los_Angeles"})}catch(e){return new Date().toISOString().slice(0,10)}};
+const aiUseKey=()=>"story-zh-aiuse-"+(user&&user.uid||"guest");
+function aiUsed(){try{const v=JSON.parse(localStorage.getItem(aiUseKey())||"{}");return v.d===aiDay()?(v.n|0):0}catch(e){return 0}}
+function aiCount(){try{localStorage.setItem(aiUseKey(),JSON.stringify({d:aiDay(),n:aiUsed()+1}))}catch(e){}}
+const aiUseText=()=>{const n=aiUsed();return `오늘 AI ${n} / ${AI_DAY_LIMIT}번 사용`+(n>=AI_DAY_LIMIT?" · 오늘 권장 횟수를 다 썼어요. 내일(한국 시간 오후 5시 뒤) 다시 채워져요.":"")};
+const aiUseNote=()=>`<span class="muted" style="font-size:12px;display:block;margin-top:4px">🔢 ${aiUseText()} (수강생 30명이 무료로 나눠 쓰는 기준: 한 사람 하루 ${AI_DAY_LIMIT}번쯤)</span>`;
 async function aiAsk(task){
   if(aiDemo) return aiFake(task);
+  aiCount();
   const m=await aiModel();
   let lastErr=null; const errs=[];
   for(let i=m.i;i<AI_MODELS.length;i++){
@@ -7337,6 +7348,7 @@ function renderAI(){
     <div id="aires"></div>
     <div class="row"><button class="btn" id="aigo">대화 시작하기</button></div>
     <p class="muted" style="font-size:12px;margin:0">AI가 만든 중국어는 가끔 틀릴 수 있어요. 이름·전화번호 같은 개인 정보는 쓰지 마세요.</p>
+    ${isCloud()?aiUseNote():""}
    </div>
    ${hist.length?`<div class="panel stack"><h3 style="margin:0">최근 AI 대화</h3>${hist.map(h=>`<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:8px;gap:8px"><span>${esc(h.sit)}</span><span class="muted" style="font-size:13px;white-space:nowrap">${h.date} · ${h.turns}번 말함${h.stars?" · "+"★".repeat(h.stars):""}</span></div>`).join("")}</div>`:""}
   </section>`;
@@ -7368,7 +7380,7 @@ function renderAITalk(){
   const meB=t=>`<div class="ai-me"><div class="ai-mebub zh">${esc(t.me)}</div>
     ${t.feedback||t.better?`<div class="result ${t.ok===false?"no":"ok"}" style="margin-top:6px">${esc(t.feedback||"")}${t.better&&t.better.zh?`<br><span class="muted" style="font-size:13px">더 자연스럽게:</span> <span class="zh">${esc(t.better.zh)}</span> <button class="icon-btn" data-aisay="${esc(t.better.zh)}">🔊</button> <span class="py">${esc(t.better.py||"")}</span>${t.better.ko?` <span class="muted">(${esc(t.better.ko)})</span>`:""}`:""}</div>`:""}</div>`;
   app.innerHTML=`<section class="view stack ai">
-   <div class="lessonhead"><h2><span style="color:var(--seal)">AI 대화</span> ${esc(AIT.sit)}</h2><span class="muted" style="font-size:13px">${modeLabel()} · 말한 횟수 ${AIT.turns.length} / ${AI_MAX_TURNS}${aiDemo?" · 미리보기":""}</span></div>
+   <div class="lessonhead"><h2><span style="color:var(--seal)">AI 대화</span> ${esc(AIT.sit)}</h2><span class="muted" style="font-size:13px">${modeLabel()} · 말한 횟수 ${AIT.turns.length} / ${AI_MAX_TURNS}${aiDemo?" · 미리보기":" · 🔢 "+aiUseText()}</span></div>
    <div class="story">
     <div class="stage ai-stage">${stageSVG(sc,cur.expr||"normal",AIT.turns.length===0)}<span class="placetag">${sc.place}</span></div>
     <div class="scenebox">
