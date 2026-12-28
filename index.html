@@ -1170,7 +1170,7 @@ const EPS={
 /* ===== 5화 ~ 15화: 중국어 대사·문법 예문은 모두 새로 쓴 것 [검수 필요] ===== */
 5:{
  no:5,title:"학생식당 첫 끼",
- memo:{food:"牛肉面",bowl:"一碗"}, /* 학생이 고른 음식·수량 (기본값). 장면 3 값은 메뉴판 가격 × 수량으로 계산 */
+ memo:{food:"牛肉面",bowl:"一碗",spice:"不辣"}, /* 학생이 고른 음식·수량 (기본값). 장면 3 값은 메뉴판 가격 × 수량으로 계산 */
  memoCalc:m=>{const price={"牛肉面":12,"饺子":10,"米饭":2}[m.food[0]]||12, n=price*((m.bowl&&m.bowl[3])||1), c=cnNum(n);
    return {total:[c[0],c[1],String(n)]}},
  goals:["먹고 싶은 것을 말할 수 있다","수량을 넣어 주문할 수 있다","원하지 않는 것을 말하고 가격을 물을 수 있다"],goalScenes:[0,1,2],
@@ -1227,18 +1227,23 @@ const EPS={
    pass:["{bowl}{food}，好嘞！","{bowl:Py} {food:py}, hǎo lei!","{food:ko} {bowl:ko}, 알았어!"]},
   {place:"학생식당 배식대",bg:"cafeteria",who:"식당 아주머니",char:"aunt",
    prop:{zh:"🌶️ 辣 / 不辣<br>牛肉面 12元",ko:"매운맛 선택 · 가격표"},
-   sit:"아주머니가 고추기름 국자를 들고 매운 걸로 할지 물어요. 당신은 매운 걸 못 먹어요. 안 맵게 해 달라고 하고, 모두 얼마인지 물어보세요.",
+   sit:"아주머니가 고추기름 국자를 들고 매운 걸로 할지 물어요. 안 맵게, 살짝 맵게, 맵게 중 원하는 대로 말하고, 모두 얼마인지도 물어보세요.",
    line:"要辣的还是不要辣的？",py:"Yào là de háishi bú yào là de?",ko:"매운 거 줄까, 안 매운 거 줄까?",
-   goal:"안 맵게 해 달라고 하고 가격 묻기",
-   check:t=>{const nola=/不要辣|不辣|别放辣|少放辣|buyaola|bula|biefangla/.test(t);
-             const price=/多少钱|几块|duoshaoqian|jikuai/.test(t);
-             return nola&&price?"pass":"fail"},
+   goal:"맵기 고르고 가격 묻기",
+   /* 2026-12-28 셩셩: 微辣的처럼 정해진 답 말고 다른 맵기를 말해도 알아듣게. 맵기만 말해도 통과, 가격은 아주머니가 알려 줌 */
+   check:t=>/辣|不要辣|不辣|别放辣|不放辣|微辣|少辣|少放辣|特辣|多放辣|加辣|buyaola|bula|biefangla|weila|shaola|tela|duofangla|jiala|yaola|lade/.test(t)?"pass":"fail",
+   memo:["spice"],
+   branches:[ /* 고른 맵기에 맞춘 대답 · 새 대사 [검수 필요] */
+    {keys:["不要辣","不辣","别放辣","不放辣","不吃辣","不能吃辣","吃不了辣","怕辣","buyaola","bula","biefangla","buchila"]},
+    {keys:["微辣","少辣","少放辣","一点辣","一点儿辣","有点辣","有点儿辣","weila","shaola"],pass:["微辣是吧？好嘞，少放一点儿。一共{total}块。","Wēi là shì ba? Hǎo lei, shǎo fàng yìdiǎnr. Yígòng {total:py} kuài.","살짝 맵게? 알았어, 조금만 넣을게. 모두 {total:ko}위안이야."]},
+    {keys:["特辣","多放辣","很辣","非常辣","特别辣","加辣","超辣","tela","duofangla","jiala"],pass:["哟，这么能吃辣啊？好嘞，多放辣！一共{total}块。","Yō, zhème néng chī là a? Hǎo lei, duō fàng là! Yígòng {total:py} kuài.","어머, 매운 걸 그렇게 잘 먹어? 알았어, 듬뿍 맵게! 모두 {total:ko}위안이야."]},
+    {keys:["辣","yaola","lade"],pass:["要辣的，好嘞！一共{total}块。","Yào là de, hǎo lei! Yígòng {total:py} kuài.","매운 걸로, 알았어! 모두 {total:ko}위안이야."]}],
    frame:"___辣的。一共___？",model:"不要辣的。一共多少钱？",modelPy:"Bú yào là de. Yígòng duōshao qián?",
    hintWord:"不要辣的 bú yào là de (안 맵게) · 一共 yígòng (모두) · 多少钱 duōshao qián (얼마예요)",hintWordMid:"안 맵게 해 달라는 말과 가격을 묻는 말을 둘 다 해 보세요.",
    pass:["不辣的，一共{total}块。","Bú là de, yígòng {total:py} kuài.","안 매운 걸로, 모두 {total:ko}위안이야."] /* 가격은 주문한 음식·수량으로 계산 [검수 필요] */}
  ],
  endWho:"식당 아주머니",
- endA:{title:"맛있는 첫 끼, 새 친구가 생겼어요",line:"慢慢吃！下次再来啊。",py:"Mànmàn chī! Xià cì zài lái a.",ko:"천천히 먹어! 다음에 또 와.",text:"안 맵게 받은 {food:ko}, 정말 맛있어요. 王浩然이 쉬지 않고 학교 이야기를 들려주고, 위챗 친구도 추가했어요."},
+ endA:{title:"맛있는 첫 끼, 새 친구가 생겼어요",line:"慢慢吃！下次再来啊。",py:"Mànmàn chī! Xià cì zài lái a.",ko:"천천히 먹어! 다음에 또 와.",text:"{spice:ko} {food:ko}, 정말 맛있어요. 王浩然이 쉬지 않고 학교 이야기를 들려주고, 위챗 친구도 추가했어요."},
  endB:{title:"눈물 나게 매운 {food:ko}",line:"哈哈，这个可是特辣的！",py:"Hāha, zhège kěshì tè là de!",ko:"하하, 이건 엄청 매운 거야!",text:"제대로 말하지 못해서 {food:ko}에 고추기름이 듬뿍 들어갔어요. 王浩然이 웃으며 물을 가져다줘요."},
  endNote:"장면 3에서 '不要辣的。一共多少钱？'처럼 원하지 않는 것과 가격을 분명하게 말하면 안 매운 국수를 받을 수 있어요.",
  endRule:log=>log.every(l=>l.attempts<=2&&l.how!=="model")?"A":"B",
@@ -4761,6 +4766,8 @@ const SLOTS={ /* [찾을 말(정규식), 한자, 병음, 뜻, (덧붙임)] 위�
      const [zh,py]=cnNum(h), alt=[zh,String(h),py.normalize("NFD").replace(/[̀-ͯ']/g,"")].join("|");
      out.push([`(${alt})(点|dian)`+(half?"(半|ban)":"(?!儿|er)"),zh+"点"+(half?"半":""),py+" diǎn"+(half?" bàn":""),h+"시"+(half?" 반":"")]);
    } return out;})(),
+ spice:[["不要辣|不辣|别放辣|不放辣|不吃辣|不能吃辣|吃不了辣|怕辣|buyaola|bula|biefangla|buchila","不辣","bú là","안 매운"],["微辣|少辣|少放辣|一点儿?辣|有点儿?辣|weila|shaola","微辣","wēi là","살짝 매운"],
+        ["特辣|多放辣|很辣|非常辣|特别辣|加辣|超辣|tela|duofangla|jiala","特辣","tè là","아주 매운"],["辣|yaola|lade","辣","là","매운"]],
  place:[["西门|ximen","西门","xīmén","서문"],["东门|dongmen","东门","dōngmén","동문"],["南门|nanmen","南门","nánmén","남문"],["北门|beimen","北门","běimén","북문"],
         ["宿舍|sushe","宿舍楼下","sùshè lóu xià","기숙사 앞"],["食堂|shitang","食堂门口","shítáng ménkǒu","학생식당 앞"],
         ["图书馆|tushuguan","图书馆门口","túshūguǎn ménkǒu","도서관 앞"],["校门|大门|门口|xiaomen|damen|menkou","校门口","xiàoménkǒu","학교 정문"]]
@@ -5636,7 +5643,7 @@ const fz=t=>t.replace(/zh/g,"z").replace(/ch/g,"c").replace(/sh/g,"s");
 /* 이 장면이 기다리는 낱말(keys·check 안의 두 글자 이상 한자)과 소리가 같으면 그 낱말로 바꿔 읽음: 洗们 → 西门, 花文大雪 → 华文大学 */
 function sceneVoc(sc){
   if(sc._voc) return sc._voc;
-  const src=sc.check?String(sc.check):(sc.keys||[]).join(" ");
+  const src=(sc.check?String(sc.check):(sc.keys||[]).join(" "))+" "+(sc.branches||[]).flatMap(b=>b.keys||[]).join(" ");
   const runs=[...new Set(src.match(/[\u4e00-\u9fff]{2,}/g)||[])].map(w=>[[...w],[...w].map(c=>PYMAP[c]?fz(PYMAP[c]):"?")]).filter(r=>!r[1].includes("?")).sort((x,y)=>y[0].length-x[0].length);
   return Object.defineProperty(sc,"_voc",{value:runs,enumerable:false})._voc;
 }
@@ -6358,6 +6365,7 @@ let rec=null, listening=false, tick=null, startAt=0, finals="", interim="", alts
 function startListening(){
   if(!SR||listening) return;
   try{window.speechSynthesis&&window.speechSynthesis.cancel()}catch(e){}
+  talkSeq++; talk(false); /* 2026-12-28: 아직 받아 오는 중인 일레븐랩스 목소리가 말하는 도중에 나와 마이크에 섞이지 않게 취소 */
   try{stopAudio()}catch(e){} document.body.classList.add("listening"); /* 2026-11-24 마이크 버벅임: 대사 소리·무대 애니메이션 멈춤 */
   finals=""; interim=""; alts=[]; aborted=false;
   try{ rec=new SR(); }catch(e){ micError("unsupported"); return; }
@@ -6440,8 +6448,9 @@ function evaluate(said,candidates,typed){
   if(verdict==="fail"){ const c=candidates.find(c=>nearModel(sc,c)); if(c){verdict="pass";best=c;} }
   const res=$("#res");
   if(verdict==="pass"){
-    if(sc.memo) memoTake(sc.memo,best);
-    const br=pickBranch(sc,best), ps=(br&&br.pass)||sc.pass;
+    const bc=canon(norm(numZh(best)),sceneVoc(sc)); /* 비슷한 소리로 받아 적은 글자(为辣→微辣)를 고친 문장으로 학생 말에 맞춘 대답을 고름 */
+    if(sc.memo){ memoTake(sc.memo,best); memoTake(sc.memo,bc); }
+    const br=pickBranch(sc,bc)||pickBranch(sc,best), ps=(br&&br.pass)||sc.pass;
     const how=L.showModel?"model":L.attempts===1?"first":"retry";
     L.log.push({answer:said,how,attempts:L.attempts,hints:L.hintsUsed,rude:L.rude,typed,clip:typed?null:curClip});
     setExpr("happy");
