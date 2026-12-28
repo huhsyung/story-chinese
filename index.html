@@ -1209,6 +1209,8 @@ const EPS={
    sit:"같은 반 王浩然이 학생식당에 데려왔어요. 메뉴판을 보며 뭘 먹고 싶은지 물어요. 먹고 싶은 것을 말해 보세요.",
    line:"嗨！我叫王浩然，叫我浩然就行！我们食堂的面特别好吃。你想吃什么？",py:"Hāi! Wǒ jiào Wáng Hàorán, jiào wǒ Hàorán jiù xíng! Wǒmen shítáng de miàn tèbié hǎochī. Nǐ xiǎng chī shénme?",ko:"안녕! 나는 왕하오란이야, 그냥 하오란이라고 불러! 우리 식당 국수가 진짜 맛있어. 너 뭐 먹고 싶어?",
    goal:"먹고 싶은 것 말하기",keys:["想吃","牛肉面","饺子","米饭","面","xiangchi","niurou","jiaozi","mifan"],
+   /* 2026-12-28 셩셩: 메뉴에 없는 음식을 말하면 메뉴에 있는 것으로 고르라고 함 · 새 대사 [검수 필요] */
+   only:{items:["牛肉面","饺子","米饭","面","niurou","jiaozi","mifan","mian"],say:["啊？这个我们食堂没有哦。菜单上有牛肉面、饺子和米饭，你想吃哪个？","Á? Zhège wǒmen shítáng méiyǒu o. Càidān shang yǒu niúròumiàn, jiǎozi hé mǐfàn, nǐ xiǎng chī nǎge?","응? 그건 우리 식당에 없어. 메뉴판에 소고기면, 만두, 밥이 있는데 뭐 먹을래?"]},
    frame:"我想吃___。",model:"我想吃牛肉面。",modelPy:"Wǒ xiǎng chī niúròumiàn.",
    hintWord:"想吃 xiǎng chī (먹고 싶다) · 牛肉面 niúròumiàn (소고기면)",hintWordMid:"'想吃' 뒤에 메뉴판의 음식 이름을 넣어 보세요.",
    memo:["food"],
@@ -6482,6 +6484,13 @@ function evaluate(said,candidates,typed){
   let verdict="fail", best=said;
   for(const c of candidates){ const v=judge(sc,c); if(v==="pass"){verdict="pass";best=c;break} if(v==="rude") verdict="rude"; }
   if(verdict==="fail"){ const c=candidates.find(c=>nearModel(sc,c)); if(c){verdict="pass";best=c;} }
+  if(verdict==="pass"&&sc.only){
+    /* 정해 둔 것(메뉴 등) 말고 다른 것을 골랐으면: 그건 없다고 하고 다시 고르게 함 (시도 횟수로 세지 않음) */
+    const t0=canon(norm(numZh(best)),sceneVoc(sc)), raw=norm(best);
+    const hit=sc.only.items.some(it=>t0.includes(it)||raw.includes(it));
+    const left=t0.replace(/[a-z0-9\s，。！？、,.!?~…]|我|你|想|吃|要|来|一|两|碗|个|份|盘|的|吧|啊|呢|嗯|好|那|就|还是|和|跟|也|今天|请|给|点|儿|都|可以|吗|个/g,"");
+    if(!hit&&left.length){ L.attempts--; updAtt(); return sceneFail(sc,said,typed,"fail",null,"<br>메뉴판에 있는 것 중에서 골라 말해 보세요.",sc.only.say); }
+  }
   if(verdict==="pass"){
     const bc=canon(norm(numZh(best)),sceneVoc(sc)); /* 비슷한 소리로 받아 적은 글자(为辣→微辣)를 고친 문장으로 학생 말에 맞춘 대답을 고름 */
     if(sc.memo){ memoTake(sc.memo,best); memoTake(sc.memo,bc); }
@@ -6534,12 +6543,13 @@ The character just said "line". The learner should reach "goal" (Korean). "model
 The learner's words come from speech recognition ("heard", with alternatives) and may contain homophone typos; read them generously by sound.
 Set ok=true if the learner said meaningful, understandable Mandarin that sensibly answers the line and fits the situation and goal, even if it differs from the model or picks a different option. Small grammar slips are fine.
 Set ok=false if it is off-topic, does not answer, is not understandable, or misses the main point of the goal.
+Also set ok=false if the learner asks for or picks something that does not exist in this situation (for example not on the menu or sign in "prop"); then "reply" = what the character says in character: that it is not available, the real options, and a short question so the learner tries again.
 If ok: "reply" = what the character says back in character (${(CHARS[sc.char]||{}).name||sc.who}, speech style: ${(CHARS[sc.char]||{}).speech||"natural"}), reacting to what the learner actually said, then naturally wrapping up toward this pass line so the story can continue: "${F(sc.pass[0])}". One or two short sentences, simplified characters.
 "better" = a more natural or more complete way to say what the learner meant (null only if theirs is already ideal). "feedback" = one short Korean sentence on what was good.
-If not ok: "feedback" = one short kind Korean sentence saying what was missing; reply and better = null.
+If not ok: "feedback" = one short kind Korean sentence saying what was missing; better = null; reply = null unless it is the not-available case above.
 Answer JSON only: {"ok":bool,"heard":"best reading of learner's sentence","reply":{"zh":"","py":"pinyin with tone marks","ko":""}|null,"expr":"happy|normal|surprised","better":{"zh":"","py":"","ko":"","why":"짧은 한국어 이유"}|null,"feedback":""}`,
       place:sc.place,character:sc.who,situation:F(sc.sit),line:F(sc.line),goal:sc.goal,model:F(sc.model),
-      accepted:(sc.keys||[]).slice(0,12),earlier:prev,heard:said,alternatives:[...new Set(candidates)].slice(0,4)};
+      accepted:(sc.keys||[]).slice(0,12),prop:sc.prop?String(sc.prop.zh||"").replace(/<br>/g," / ")+" ("+(sc.prop.ko||"")+")":"",earlier:prev,heard:said,alternatives:[...new Set(candidates)].slice(0,4)};
     j=await Promise.race([aiAsk(task),new Promise((_,no)=>setTimeout(()=>no(new Error("AI timeout")),15000))]);
   }catch(e){ console.warn("[ai-judge]",e&&e.message); aiJudgeOff=Date.now(); aiErr=e; }
   if(L.ep!==epNo||L.scene!==scNo||!document.body.contains(res)) return;
@@ -6549,6 +6559,10 @@ Answer JSON only: {"ok":bool,"heard":"best reading of learner's sentence","reply
     scenePass(sc,said,typed,[j.reply.zh,j.reply.py||"",j.reply.ko||""],j);
     return;
   }
+  if(j&&!j.ok&&j.reply&&/[\u4e00-\u9fff]/.test(j.reply.zh||"")){
+    L.attempts--; updAtt();
+    return sceneFail(sc,said,typed,"fail",null,j.feedback?`<br><span class="muted">🤖 ${esc(j.feedback)}</span>`:"",[aiClean(j.reply.zh),aiClean(j.reply.py),aiClean(j.reply.ko)]);
+  }
   sceneFail(sc,said,typed,"fail",ot,j&&j.feedback?`<br><span class="muted">🤖 ${esc(j.feedback)}</span>`
     :aiErr&&isTeacher()?`<br><span class="muted">(교사에게만 보임) AI 판정을 못 했어요: ${aiErrMsg(aiErr)}</span>`:"");
 }
@@ -6557,7 +6571,7 @@ Answer JSON only: {"ok":bool,"heard":"best reading of learner's sentence","reply
    배울 표현·장면 목표·모범 답안·판정 규칙은 그대로. AI가 안 되거나 15초 안에 대답이 없으면 원래 대사로 진행.
    AI가 만든 중국어는 검수 전 문장이라 화면에 🤖 표시. 만든 대사는 L.aiOv[장면]에, 결말은 L.aiEnd에 (진행 저장에 같이 남음). */
 const scOf=i=>{const s=EP.scenes[i],o=L&&L.aiOv&&L.aiOv[i];return o?{...s,...o}:s};
-const aiStoryOn=()=>!!(EP&&EP.aiStory&&isCloud()&&navigator.onLine!==false); /* AI 판정이 한 번 실패해 쉬는 중(5분)이어도 이야기 잇기는 계속 시도 */
+const aiStoryOn=()=>!!(EP&&EP.aiStory!==false&&isCloud()&&navigator.onLine!==false); /* 2026-12-28 셩셩: 4화 시험 뒤 모든 화로 넓힘 */ /* AI 판정이 한 번 실패해 쉬는 중(5분)이어도 이야기 잇기는 계속 시도 */
 /* 교사에게만: 다음 대사를 AI가 만드는 중인지·됐는지·안 됐는지 통과 화면 아래에 작게 보여 줌 (확인용) */
 function aiStoryStat(msg,r){ r=r||$("#res"); if(!r||!document.body.contains(r)) return; let el=r.querySelector("#aistat"); if(!el){ r.insertAdjacentHTML("beforeend",`<div class="muted" id="aistat" style="font-size:12px;margin-top:6px"></div>`); el=r.querySelector("#aistat"); } el.textContent=msg; }
 const aiClean=t=>String(t||"").replace(/[<>&{}]/g,"").trim().slice(0,200);
@@ -6569,7 +6583,7 @@ function aiStoryTalk(){
 const aiStoryPlan=()=>EP.scenes.map((s,i)=>({scene:i+1,goal:s.goal,original_line:F(s.line),model_answer:F(s.model)}));
 function aiStoryPrefetch(){
   aiNext=null;
-  if(!EP||!EP.aiStory) return;
+  if(!EP||EP.aiStory===false) return;
   if(!aiStoryOn()){ if(isTeacher()) aiStoryStat("(교사에게만 보임) 🤖 AI 이야기 잇기 꺼짐: "+(!isCloud()?"로그인 안 됨":"인터넷 연결 없음")+" → 원래 대사로 이어 가요."); return; }
   const k=L.scene+1, nm=k<EP.scenes.length?"다음 장면 대사":"결말", p=k<EP.scenes.length?aiStoryNext(k):aiStoryEnd();
   const r0=$("#res"); aiStoryStat(`🤖 AI가 ${nm}를 내 말에 맞춰 만드는 중…`,r0);
@@ -6623,7 +6637,7 @@ async function aiStoryGo(btn){
   }
   advScene(); render(); window.scrollTo(0,0);
 }
-function sceneFail(sc,said,typed,verdict,ot,extra){
+function sceneFail(sc,said,typed,verdict,ot,extra,say){
   const res=$("#res");
   if(ot==="repeat"){ L.attempts--; updAtt(); }
   const maxHint=isBeg()?3:2;
@@ -6647,10 +6661,10 @@ function sceneFail(sc,said,typed,verdict,ot,extra){
     speak((own?F(own[0])+" ":"")+rl[0],false,sc.char);
   }else{
     const ch=CHARS[sc.char]||{};
-    const fl=ch.fail||["请再说一遍？","Qǐng zài shuō yí biàn?","다시 말해 주시겠어요?"];
-    setExpr(ch.failExpr||"confused");
-    if(ch.fail) speak(fl[0],false,sc.char);
-    res.innerHTML=`<div class="result no">${F(sc.who)}: <span class="zh">${fl[0]}</span> <span class="py">${fl[1]}</span> (${fl[2]})<br>${L.showModel?"모범 답안을 듣고 따라 말해 보세요.":"힌트를 보고 다시 말해 보세요."}${extra||""}</div>`;
+    const fl=say||ch.fail||["请再说一遍？","Qǐng zài shuō yí biàn?","다시 말해 주시겠어요?"];
+    setExpr(say?"normal":(ch.failExpr||"confused"));
+    if(say||ch.fail) speak(fl[0],false,sc.char);
+    res.innerHTML=`<div class="result no">${F(sc.who)}: <span class="zh">${F(fl[0])}</span> <span class="py">${F(fl[1])}</span> (${F(fl[2])})<br>${say?"":L.showModel?"모범 답안을 듣고 따라 말해 보세요.":"힌트를 보고 다시 말해 보세요."}${extra||""}</div>`;
   }
   if(L.attempts>=3&&res) addSkip(said,typed);
   const inp=$("#ans"); if(inp) inp.select();
