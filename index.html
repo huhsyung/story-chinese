@@ -6513,6 +6513,8 @@ function evaluate(said,candidates,typed){
     const bc=canon(norm(numZh(best)),sceneVoc(sc)); /* 비슷한 소리로 받아 적은 글자(为辣→微辣)를 고친 문장으로 학생 말에 맞춘 대답을 고름 */
     if(sc.memo){ memoTake(sc.memo,best); memoTake(sc.memo,bc); }
     const br=pickBranch(sc,bc)||pickBranch(sc,best), ps=(br&&br.pass)||sc.pass;
+    /* 2026-12-28 셩셩 "다른 말을 해도 자꾸 자기 얘기만 해": 모범 답안과 다른 말이면, 정해 둔 대답 대신 AI가 내 말에 먼저 답하게 함 (AI가 안 되면 정해 둔 대답) */
+    if(aiStoryOn()&&aiJudgeReady()&&!(nearModel(sc,best)&&sylls(best).length<=sylls(F(sc.model||"")).length+2)){ /* 모범 답안에 다른 말을 더 붙여도 AI가 답함 */ aiJudgeScene(sc,said,candidates,typed,null,{ps,br}); return; }
     scenePass(sc,said,typed,ps,null,br);
     return;
   }
@@ -6547,8 +6549,9 @@ function scenePass(sc,said,typed,ps,ai,br){
 }
 /* ---------- AI 판정 (정해진 답과 다른 말일 때만) ---------- */
 let aiJudgeOff=0;
-const aiJudgeReady=()=>isCloud()&&navigator.onLine!==false&&Date.now()-aiJudgeOff>5*60000;
-async function aiJudgeScene(sc,said,candidates,typed,ot){
+const aiJudgeReady=()=>isCloud()&&navigator.onLine!==false&&Date.now()-aiJudgeOff>60000; /* 실패하면 1분 쉼 (예전 5분) */
+function aiNote(e){ const r=$("#res"); if(r) r.insertAdjacentHTML("beforeend",`<div class="muted" style="font-size:12px;margin-top:6px">🤖 AI가 지금 대답하지 못해서 정해 둔 대사로 이어 가요. (${aiErrMsg(e)})</div>`); }
+async function aiJudgeScene(sc,said,candidates,typed,ot,rule){
   const res=$("#res"), scNo=L.scene, epNo=L.ep;
   app.querySelectorAll("#mic,#form button,#form input,#totype,#tospeak").forEach(b=>b.disabled=true);
   if(res) res.innerHTML=`<div class="note">🤖 ${F(sc.who)}이(가) 내 말을 생각하고 있어요…</div>`;
@@ -6562,7 +6565,7 @@ The learner's words come from speech recognition ("heard", with alternatives) an
 Set ok=true if the learner said meaningful, understandable Mandarin that sensibly answers the line and fits the situation and goal, even if it differs from the model or picks a different option. Small grammar slips are fine.
 Set ok=false if it is off-topic, does not answer, is not understandable, or misses the main point of the goal.
 Also set ok=false if the learner asks for or picks something that does not exist in this situation (for example not on the menu or sign in "prop"); then "reply" = what the character says in character: that it is not available, the real options, and a short question so the learner tries again.
-If ok: "reply" = what the character says back in character (${(CHARS[sc.char]||{}).name||sc.who}, speech style: ${(CHARS[sc.char]||{}).speech||"natural"}), reacting to what the learner actually said, then naturally wrapping up toward this pass line so the story can continue: "${F(sc.pass[0])}". One or two short sentences, simplified characters.
+If ok: "reply" = what the character says back in character (${(CHARS[sc.char]||{}).name||sc.who}, speech style: ${(CHARS[sc.char]||{}).speech||"natural"}), reacting to what the learner actually said, then naturally wrapping up toward this pass line so the story can continue: "${F((rule?rule.ps:sc.pass)[0])}".${rule?"\nThe app's keyword check already accepted this answer, so set ok=true unless it is clearly not understandable Mandarin; make the reply answer exactly what the learner said (including any extra question or different choice).":""} One or two short sentences, simplified characters.
 "better" = a more natural or more complete way to say what the learner meant (null only if theirs is already ideal). "feedback" = one short Korean sentence on what was good.
 If not ok: "feedback" = one short kind Korean sentence saying what was missing; better = null; reply = null unless it is the not-available case above.
 Answer JSON only: {"ok":bool,"heard":"best reading of learner's sentence","reply":{"zh":"","py":"pinyin with tone marks","ko":""}|null,"expr":"happy|normal|surprised","better":{"zh":"","py":"","ko":"","why":"짧은 한국어 이유"}|null,"feedback":""}`,
@@ -6573,8 +6576,13 @@ Answer JSON only: {"ok":bool,"heard":"best reading of learner's sentence","reply
   if(L.ep!==epNo||L.scene!==scNo||!document.body.contains(res)) return;
   app.querySelectorAll("#mic,#form button,#form input,#totype,#tospeak").forEach(b=>b.disabled=false);
   if(j&&j.ok&&j.reply&&/[\u4e00-\u9fff]/.test(j.reply.zh||"")){
-    if(sc.memo) memoTake(sc.memo,j.heard||said);
-    scenePass(sc,said,typed,[j.reply.zh,j.reply.py||"",j.reply.ko||""],j);
+    if(sc.memo&&!rule) memoTake(sc.memo,j.heard||said);
+    scenePass(sc,said,typed,[aiClean(j.reply.zh),aiClean(j.reply.py),aiClean(j.reply.ko)],j);
+    return;
+  }
+  if(rule){ /* 규칙으로는 이미 통과: AI가 안 되면 정해 둔 대답으로 */
+    scenePass(sc,said,typed,rule.ps,null,rule.br);
+    if(aiErr) aiNote(aiErr);
     return;
   }
   if(j&&!j.ok&&j.reply&&/[\u4e00-\u9fff]/.test(j.reply.zh||"")){
@@ -6582,7 +6590,7 @@ Answer JSON only: {"ok":bool,"heard":"best reading of learner's sentence","reply
     return sceneFail(sc,said,typed,"fail",null,j.feedback?`<br><span class="muted">🤖 ${esc(j.feedback)}</span>`:"",[aiClean(j.reply.zh),aiClean(j.reply.py),aiClean(j.reply.ko)]);
   }
   sceneFail(sc,said,typed,"fail",ot,j&&j.feedback?`<br><span class="muted">🤖 ${esc(j.feedback)}</span>`
-    :aiErr&&isTeacher()?`<br><span class="muted">(교사에게만 보임) AI 판정을 못 했어요: ${aiErrMsg(aiErr)}</span>`:"");
+    :aiErr?`<br><span class="muted">🤖 AI가 지금 대답하지 못해서 정해 둔 대사로 이어 가요. (${aiErrMsg(aiErr)})</span>`:"");
 }
 /* ================= 2026-12-28 셩셩: 내 말에 따라 이야기가 이어지게 (AI 이야기 모드 · 지금은 aiStory:true인 화만 = 학교생활 4화) =================
    장면을 통과하면, AI가 지금까지 나눈 말을 기억해서 다음 장면의 인물 대사·상황 설명을 새로 쓰고, 마지막엔 결말도 내가 한 말에 맞게 씀.
@@ -6605,7 +6613,7 @@ function aiStoryPrefetch(){
   if(!aiStoryOn()){ if(isTeacher()) aiStoryStat("(교사에게만 보임) 🤖 AI 이야기 잇기 꺼짐: "+(!isCloud()?"로그인 안 됨":"인터넷 연결 없음")+" → 원래 대사로 이어 가요."); return; }
   const k=L.scene+1, nm=k<EP.scenes.length?"다음 장면 대사":"결말", p=k<EP.scenes.length?aiStoryNext(k):aiStoryEnd();
   const r0=$("#res"); aiStoryStat(`🤖 AI가 ${nm}를 내 말에 맞춰 만드는 중…`,r0);
-  p.then(()=>aiStoryStat(`🤖 AI가 ${nm}를 만들었어요.`,r0),e=>aiStoryStat(`🤖 AI가 ${nm}를 못 만들어서 원래 이야기로 이어 가요.${isTeacher()?" (교사에게만 보임: "+aiErrMsg(e)+")":""}`,r0));
+  p.then(()=>aiStoryStat(`🤖 AI가 ${nm}를 만들었어요.`,r0),e=>aiStoryStat(`🤖 AI가 ${nm}를 못 만들어서 원래 이야기로 이어 가요. (${aiErrMsg(e)})`,r0));
   aiNext={ep:L.ep,k,p};
 }
 async function aiStoryNext(k){
@@ -7261,7 +7269,7 @@ async function aiAsk(task){
       m.i=i;
       const t=r.response.text().trim().replace(/^```(json)?|```$/g,"");
       return JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
-    }catch(e){ lastErr=e; if(!/not.?found|404|not supported|is not found/i.test(String(e&&e.message))) break; }
+    }catch(e){ lastErr=e; if(!/not.?found|404|not supported|is not found|429|quota|RESOURCE_EXHAUSTED|503|overloaded|UNAVAILABLE/i.test(String(e&&e.message))) break; /* 한도·과부하면 다음 모델로 */ }
   }
   throw lastErr||new Error("AI");
 }
