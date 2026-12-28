@@ -510,6 +510,8 @@ body.edresizing{cursor:ew-resize;user-select:none}
 .more-txt span{font-size:14px;color:var(--sub);word-break:keep-all}
 .more-go{margin-left:auto;flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#f1ece8;color:var(--ink)}
 @media (max-width:720px){.more-grid{grid-template-columns:1fr}.more-card{padding:16px 18px;gap:14px}}
+/* 2026-12-28 목소리 정하기는 강의명 위, AI 자유 대화만 '더 다양하게 학습하기'에 */
+.more-grid.one{grid-template-columns:1fr}
 .ai-log{display:flex;flex-direction:column;gap:10px;max-height:420px;overflow-y:auto;padding:2px}
 .ai-log .bubble .line{font-size:20px}
 .ai-me{align-self:flex-end;max-width:88%;display:flex;flex-direction:column;align-items:flex-end}
@@ -5967,13 +5969,15 @@ function renderHome(){
       <svg class="deco d2" viewBox="0 0 44 44"><path d="M22 4 L26 18 L40 22 L26 26 L22 40 L18 26 L4 22 L18 18Z" fill="var(--accent)" opacity=".8"/></svg>
     </div>
    </div>
+   <div class="more-grid one voice-top">
+   <button class="more-card" data-act="voices"><span class="more-ic"><svg viewBox="0 0 64 56" width="56" height="50" aria-hidden="true"><path d="M10 34V28a22 22 0 0 1 44 0v6" fill="none" stroke="#2f3d6b" stroke-width="6" stroke-linecap="round"/><rect x="4" y="30" width="14" height="22" rx="6" fill="#2f3d6b"/><rect x="46" y="30" width="14" height="22" rx="6" fill="#2f3d6b"/><path d="M18 46c6 0 6-8 14-8s8 8 14 8" fill="none" stroke="#f0a28a" stroke-width="5" stroke-linecap="round"/></svg></span><span class="more-txt"><b>등장인물 목소리 정하기</b><span>좋아하는 인물의 목소리로 이야기의 몰입도를 높여요.</span></span><span class="more-go" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M4 10h11M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+   </div>
    <div class="stack" style="gap:14px">
     <div><h2 style="margin:0">강의명</h2><p class="muted" style="margin:4px 0 0">공부할 강의를 고르세요. 강의를 누르면 그 강의의 1~15차시가 나와요.</p></div>
     <div class="mbcards">${homeCourseCards()}</div>
    </div>
-   <div class="more-sec"><h2>더 다양하게 학습하기</h2><div class="more-grid">
+   <div class="more-sec"><h2>더 다양하게 학습하기</h2><div class="more-grid one">
    <button class="more-card" data-act="ai"><span class="more-ic"><svg viewBox="0 0 64 56" width="56" height="50" aria-hidden="true"><path d="M8 6h30a8 8 0 0 1 8 8v14a8 8 0 0 1-8 8H20l-10 8v-8H8a8 8 0 0 1-8-8V14a8 8 0 0 1 8-6z" fill="#7b6fd0"/><circle cx="14" cy="21" r="3" fill="#fff"/><circle cx="23" cy="21" r="3" fill="#fff"/><circle cx="32" cy="21" r="3" fill="#fff"/><path d="M30 24h26a8 8 0 0 1 8 8v10a8 8 0 0 1-8 8h-2v6l-8-6H30a8 8 0 0 1-8-8V32a8 8 0 0 1 8-8z" fill="#9cc3ec"/><circle cx="36" cy="37" r="2.6" fill="#fff"/><circle cx="43" cy="37" r="2.6" fill="#fff"/><circle cx="50" cy="37" r="2.6" fill="#fff"/></svg></span><span class="more-txt"><b>AI와 자유 대화</b><span>원하는 주제로 AI와 중국어로 자유롭게 이야기해요.</span></span><span class="more-go" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M4 10h11M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
-   <button class="more-card" data-act="voices"><span class="more-ic"><svg viewBox="0 0 64 56" width="56" height="50" aria-hidden="true"><path d="M10 34V28a22 22 0 0 1 44 0v6" fill="none" stroke="#2f3d6b" stroke-width="6" stroke-linecap="round"/><rect x="4" y="30" width="14" height="22" rx="6" fill="#2f3d6b"/><rect x="46" y="30" width="14" height="22" rx="6" fill="#2f3d6b"/><path d="M18 46c6 0 6-8 14-8s8 8 14 8" fill="none" stroke="#f0a28a" stroke-width="5" stroke-linecap="round"/></svg></span><span class="more-txt"><b>등장인물 목소리 정하기</b><span>좋아하는 인물의 목소리로 이야기의 몰입도를 높여요.</span></span><span class="more-go" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M4 10h11M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
    </div></div>
   </section>`;
   app.querySelectorAll('[data-act="start"]').forEach(s=>s.onclick=()=>startLesson(n));
