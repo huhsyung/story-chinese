@@ -4940,15 +4940,22 @@ let fb=null, user=null, saveTimer=null, approved=false, unsubMe=null, myVisits=[
 const isCloud=()=>!!(fb&&user);
 const isTeacher=()=>!!(user&&user.email&&user.email.toLowerCase()===TEACHER_EMAIL.toLowerCase());
 const isPending=()=>isCloud()&&REQUIRE_APPROVAL&&!isTeacher()&&!approved;
+/* Firestore는 배열 안의 배열(표현장 [한자,병음,뜻])을 저장하지 못해요. 저장할 때 {_a:[...]}로 감싸고, 불러올 때 다시 풀어요. (2026-12-28 기록이 저장 안 되던 원인) */
+function fsEnc(v,inArr){if(Array.isArray(v)){const a=v.map(x=>fsEnc(x,true));return inArr?{_a:a}:a}if(v&&typeof v==="object"){const o={};for(const k in v)o[k]=fsEnc(v[k],false);return o}return v}
+function fsDec(v){if(Array.isArray(v))return v.map(fsDec);if(v&&typeof v==="object"){const ks=Object.keys(v);if(ks.length===1&&ks[0]==="_a"&&Array.isArray(v._a))return v._a.map(fsDec);const o={};for(const k of ks)o[k]=fsDec(v[k]);return o}return v}
+const BAK=()=>"story-zh-bak-"+(user&&user.uid||"");
 function cloudWrite(){
   saveTimer=null;
   if(!isCloud()) return;
   if(!loadOK){ toast("기록을 아직 불러오지 못해서 저장하지 않았어요. 새로고침해 주세요."); return; }
+  try{localStorage.setItem(BAK(),JSON.stringify(S))}catch(e){} /* 이 기기에도 예비로 남겨 두기 */
+  try{
       fb.db.collection("users").doc(user.uid).set({
         profile:{name:S.name,univ:S.univ||"",dept:S.dept||"",sid:S.sid||"",phone:S.phone||"",email:user.email||"",sname:S.sname},
-        state:JSON.parse(JSON.stringify(S)),
+        state:fsEnc(JSON.parse(JSON.stringify(S))),
         updatedAt:firebase.firestore.FieldValue.serverTimestamp()
       },{merge:true}).catch(err=>toast("기록을 저장하지 못했어요. 인터넷 연결을 확인해 주세요. ("+(err&&err.code||"")+")"));
+  }catch(err){ toast("기록을 저장하지 못했어요. 교수님께 알려 주세요. ("+String(err&&err.message||err).slice(0,80)+")"); }
 }
 function save(){
   if(isCloud()){
@@ -6192,18 +6199,29 @@ function renderRecord(){
     ${S.expressions.length?`<div class="exprs">${S.expressions.map(x=>`<div class="expr"><div class="zh" style="font-size:17px;font-weight:700">${x[0]}</div><div class="py">${x[1]}</div><div class="muted" style="font-size:13px">${x[2]}</div></div>`).join("")}</div>`:`<p class="muted">학습을 마치면 표현이 자동으로 저장돼요.</p>`}
    </div>
   </section>`;
-  app.querySelectorAll("[data-again]").forEach(b=>b.onclick=()=>startLesson(+b.dataset.again));
+  app.querySelectorAll("[data-again]").forEach(b=>b.onclick=()=>startLesson(+b.dataset.again,true));
 }
 
 /* ================= 차시 진행 ================= */
 const STEPS=["목표","예습","실전","피드백","복습","성취"];
 const GRS=()=>[].concat(EP.grammar);
 let L=null, EP=null;
-function startLesson(n){
+function startLesson(n,fresh){
   EP=EPS[n];
   L={ep:n,step:0,max:0,scene:0,attempts:0,hintLevel:0,hintsUsed:0,showModel:false,rude:false,log:[],quizIdx:0,quizScore:0,quizState:null,ending:null};
   memoInit();
+  /* 2026-12-28: 한 화를 하다가 새로고침해도 하던 곳부터 이어서 하기 (S.cur에 진행 상황 저장) */
+  const c=S.cur;
+  if(!fresh&&c&&+c.ep===+n&&c.L&&(c.L.max>0||c.L.scene>0)){
+    try{Object.assign(L,c.L);L.ep=n;L.step=L.max||0;L.quizState=null;L.attempts=0;L.hintLevel=0;L.showModel=false;if(L.pendingAdv)advScene();
+      setTimeout(()=>toast("지난번에 하던 곳(「"+STEPS[L.step]+"」)부터 이어서 해요."),300);}catch(e){}
+  }
   route="lesson";render();window.scrollTo(0,0);
+}
+function saveCur(){
+  if(!L) return;
+  try{const x=JSON.parse(JSON.stringify({...L,log:(L.log||[]).map(({clip,...y})=>y),quizState:null,free:L.free&&L.free.keep?{keep:L.free.keep}:null}));
+    S.cur={ep:L.ep,at:Date.now(),L:x}; save();}catch(e){}
 }
 /* 단계 표시줄 = 슬라이드. L.step: 지금 보고 있는 단계, L.max: 지금까지 진행한 단계(하던 곳).
    지나온 단계는 탭·화살표·좌우로 밀기로 언제든 다시 볼 수 있고, '하던 곳으로' 누르면 그대로 이어서 함. */
@@ -6238,7 +6256,7 @@ function bindStepper(){
 }
 const lessonHead=()=>(queueMicrotask(bindStepper),`<div class="lessonhead"><h2><span style="color:var(--seal)">${epLabel(EP.no)}화</span> ${EP.title}</h2><span class="muted" style="font-size:13px">${modeLabel()} · 약 12분</span></div>${stepper()}`);
 function renderLesson(){[stepGoal,stepPrep,stepStory,stepFeedback,stepQuiz,stepDone][L.step]()}
-function nextStep(){L.step++;L.max=Math.max(L.max||0,L.step);render();window.scrollTo(0,0)}
+function nextStep(){L.step++;L.max=Math.max(L.max||0,L.step);if(L.step<5)saveCur();render();window.scrollTo(0,0)}
 
 function stepGoal(){
   app.innerHTML=`<section class="view stack">${lessonHead()}
@@ -6454,6 +6472,7 @@ function advScene(){
   L.pendingAdv=false;
   L.scene++; L.attempts=0; L.hintLevel=0; L.hintsUsed=0; L.showModel=false; L.rude=false;
   if(L.scene>=EP.scenes.length) L.ending=EP.endRule(L.log);
+  saveCur();
 }
 function evaluate(said,candidates,typed){
   const sc=EP.scenes[L.scene];
@@ -6765,6 +6784,7 @@ function finish(){
   const free=fk?{text:fk.text,ok:!!fk.ok,pattern:fk.ok?GRS()[fk.i].pattern:"",typed:!!fk.typed}:null;
   S.eps[L.ep]={done:true,best:Math.max(total,prev&&prev.best||0),last:total,quiz:L.quizScore,qmax:EP.quiz.length+1,ending:L.ending,log:L.log.map(({clip,...x})=>x),achieved,date,free};
   EP.prep.forEach(p=>{const x=[F(p[0]),F(p[1]),F(p[2])]; if(!S.expressions.some(y=>y[0]===x[0])) S.expressions.push(x)});
+  S.cur=null;
   save();
 }
 function stepDone(){
@@ -6782,7 +6802,7 @@ function stepDone(){
   </section>`;
   const ne=$("#nexte"); if(ne) ne.onclick=()=>startLesson(nextNo);
   $("#rec").onclick=()=>go("record");
-  $("#again").onclick=()=>startLesson(L.ep);
+  $("#again").onclick=()=>startLesson(L.ep,true);
 }
 
 /* ================= 모달 ================= */
@@ -6979,7 +6999,7 @@ async function renderTeacher(){
   let rows=[];
   try{
     const snap=await fb.db.collection("users").get();
-    snap.forEach(d=>rows.push({id:d.id,...d.data()}));
+    snap.forEach(d=>{const x=d.data();if(x.state)x.state=fsDec(x.state);rows.push({id:d.id,...x})});
     rows=rows.filter(r=>r.id!==user.uid);
   }catch(e){
     app.innerHTML=`<section class="view stack"><h2>교사용</h2><div class="note">학생 기록을 불러오지 못했어요. Firestore 규칙에 교사 이메일이 맞게 들어갔는지 확인해 주세요. (${esc(e&&e.code||"")})</div></section>`;return;
@@ -7328,10 +7348,16 @@ function boot(){
     for(let tries=0;tries<3&&!loadOK;tries++){
      try{
       snap=await me.get({source:"server"});
-      S=Object.assign(freshState(), snap.exists&&snap.data().state?snap.data().state:{});
+      S=Object.assign(freshState(), snap.exists&&snap.data().state?fsDec(snap.data().state):{});
       approved=!!(snap.exists&&snap.data().approved);
       loadOK=true;
      }catch(e){ snap=null; if(tries<2) await new Promise(r=>setTimeout(r,1500)); }
+    }
+    if(loadOK){ /* 서버에 없는데 이 기기 예비 기록에만 있는 학습은 되살리기 */
+      try{const bk=JSON.parse(localStorage.getItem(BAK())||"null");let add=0;
+        if(bk) for(const g of ["eps","gram","cult"]) for(const k in (bk[g]||{})) if(!(S[g]||{})[k]&&bk[g][k]&&bk[g][k].done){S[g]=S[g]||{};S[g][k]=bk[g][k];add++}
+        if(bk&&add){(bk.expressions||[]).forEach(x=>{if(!S.expressions.some(y=>y[0]===x[0]))S.expressions.push(x)});setTimeout(save,1000);toast("이 기기에 남아 있던 학습 기록 "+add+"개를 되살렸어요.")}
+      }catch(e){}
     }
     if(!loadOK){ S=freshState(); toast("기록을 불러오지 못했어요. 기록은 지워지지 않았으니 새로고침해 주세요."); }
     // 가입일·최종접속일·방문 기록
@@ -7344,7 +7370,7 @@ function boot(){
       const a=!!(d.exists&&d.data().approved);
       if(a!==approved){approved=a;if(!layer.querySelector("#setup")) render();}
     },()=>{});
-    if(!S.eps) S.eps={};if(!S.voices) S.voices={};if(!S.gram) S.gram={};if(!S.cult) S.cult={};
+    if(!S.eps) S.eps={};if(!S.voices) S.voices={};if(!S.gram) S.gram={};if(!S.cult) S.cult={};if(!Array.isArray(S.expressions)) S.expressions=[];
     if(!S.name) S.name=u.displayName||"";
     route="home"; render();
     if(loadOK&&(!S.sid||!S.dept||!S.univ||!S.phone)) openSetup(false);
