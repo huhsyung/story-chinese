@@ -6516,15 +6516,16 @@ function evaluate(said,candidates,typed){
     /* 2026-12-28 셩셩 "다른 말을 해도 자꾸 자기 얘기만 해": 모범 답안과 다른 말이면, 정해 둔 대답 대신 AI가 내 말에 먼저 답하게 함 (AI가 안 되면 정해 둔 대답) */
     if(aiStoryOn()&&aiJudgeReady()&&!(nearModel(sc,best)&&sylls(best).length<=sylls(F(sc.model||"")).length+2)){ /* 모범 답안에 다른 말을 더 붙여도 AI가 답함 */ aiJudgeScene(sc,said,candidates,typed,null,{ps,br}); return; }
     scenePass(sc,said,typed,ps,null,br);
+    if(aiStoryOn()&&!nearModel(sc,best)&&aiRestNote()){ const r=$("#res"); if(r) r.insertAdjacentHTML("beforeend",`<div style="font-size:12px">${aiRestNote()}</div>`); }
     return;
   }
   if(verdict==="fail"&&candidates.some(c=>RUDE_WORDS.test(nd(c)))) verdict="rude";
   const ot=verdict==="fail"?offType(said):null;
   /* 2026-12-28 셩셩: 정해진 답이 아니어도 맞는 중국어면 그 말에 맞게 대답하고, '이런 표현이 더 좋아요'를 알려 줌 (AI가 판단) */
-  if(verdict==="fail"&&!(ot==="repeat"||ot==="korean"||((ot==="dunno"||ot==="bye")&&norm(said).replace(/[a-z]/g,"").length<=4))&&aiJudgeReady()&&/[\u4e00-\u9fff]|[a-z]{4}/i.test(said)){
+  if(verdict==="fail"&&!((ot==="repeat"&&norm(said).replace(/[a-z]/g,"").length<=6)||ot==="korean"||((ot==="dunno"||ot==="bye")&&norm(said).replace(/[a-z]/g,"").length<=4))&&aiJudgeReady()&&/[\u4e00-\u9fff]|[a-z]{4}/i.test(said)){
     aiJudgeScene(sc,said,candidates,typed,ot); return;
   }
-  sceneFail(sc,said,typed,verdict,ot,"");
+  sceneFail(sc,said,typed,verdict,ot,verdict==="fail"&&ot!=="korean"&&!(ot==="repeat"&&norm(said).replace(/[a-z]/g,"").length<=6)?aiRestNote():"");
 }
 /* 통과 화면 (정해진 답이든 AI가 인정한 답이든 같은 모양) */
 function scenePass(sc,said,typed,ps,ai,br){
@@ -6548,7 +6549,9 @@ function scenePass(sc,said,typed,ps,ai,br){
   $("#nextsc").onclick=()=>aiStoryGo($("#nextsc"));
 }
 /* ---------- AI 판정 (정해진 답과 다른 말일 때만) ---------- */
-let aiJudgeOff=0;
+let aiJudgeOff=0, aiLastErr=null;
+/* AI가 방금 실패해서 1분 쉬는 중이면, 정해 둔 대사만 나오는 이유를 화면에 적어 줌 (2026-12-28: 이유 없이 '못 알아듣는다'만 나오던 것) */
+const aiRestNote=()=>isCloud()&&!aiJudgeReady()&&aiLastErr?`<br><span class="muted">🤖 AI가 조금 전에 대답하지 못해서 1분 동안 쉬는 중이에요. 정해 둔 대사로 이어 가요. (${aiErrMsg(aiLastErr)})</span>`:"";
 const aiJudgeReady=()=>isCloud()&&navigator.onLine!==false&&Date.now()-aiJudgeOff>60000; /* 실패하면 1분 쉼 (예전 5분) */
 function aiNote(e){ const r=$("#res"); if(r) r.insertAdjacentHTML("beforeend",`<div class="muted" style="font-size:12px;margin-top:6px">🤖 AI가 지금 대답하지 못해서 정해 둔 대사로 이어 가요. (${aiErrMsg(e)})</div>`); }
 async function aiJudgeScene(sc,said,candidates,typed,ot,rule){
@@ -6567,12 +6570,14 @@ Set ok=false if it is off-topic, does not answer, is not understandable, or miss
 Also set ok=false if the learner asks for or picks something that does not exist in this situation (for example not on the menu or sign in "prop"); then "reply" = what the character says in character: that it is not available, the real options, and a short question so the learner tries again.
 If ok: "reply" = what the character says back in character (${(CHARS[sc.char]||{}).name||sc.who}, speech style: ${(CHARS[sc.char]||{}).speech||"natural"}), reacting to what the learner actually said, then naturally wrapping up toward this pass line so the story can continue: "${F((rule?rule.ps:sc.pass)[0])}".${rule?"\nThe app's keyword check already accepted this answer, so set ok=true unless it is clearly not understandable Mandarin; make the reply answer exactly what the learner said (including any extra question or different choice).":""} One or two short sentences, simplified characters.
 "better" = a more natural or more complete way to say what the learner meant (null only if theirs is already ideal). "feedback" = one short Korean sentence on what was good.
-If not ok: "feedback" = one short kind Korean sentence saying what was missing; better = null; reply = null unless it is the not-available case above.
-Answer JSON only: {"ok":bool,"heard":"best reading of learner's sentence","reply":{"zh":"","py":"pinyin with tone marks","ko":""}|null,"expr":"happy|normal|surprised","better":{"zh":"","py":"","ko":"","why":"짧은 한국어 이유"}|null,"feedback":""}`,
+If not ok: "feedback" = one short kind Korean sentence saying what was missing; better = null.
+Even if not ok, if the learner's meaning is clear (for example they complain, refuse, joke, or ask something else), "reply" = the character's natural in-character reaction to exactly that (never say it is unrelated or that you did not understand when the meaning was clear), then one short line that brings the talk back so the learner can still do the goal. Only if the words are really not understandable, reply = null.
+"kind" = "not_available" (the not-available case), "missed_goal" (clear meaning but goal not reached) or "unclear".
+Answer JSON only: {"ok":bool,"kind":"","heard":"best reading of learner's sentence","reply":{"zh":"","py":"pinyin with tone marks","ko":""}|null,"expr":"happy|normal|surprised","better":{"zh":"","py":"","ko":"","why":"짧은 한국어 이유"}|null,"feedback":""}`,
       place:sc.place,character:sc.who,situation:F(sc.sit),line:F(sc.line),goal:sc.goal,model:F(sc.model),
       accepted:(sc.keys||[]).slice(0,12),prop:sc.prop?String(sc.prop.zh||"").replace(/<br>/g," / ")+" ("+(sc.prop.ko||"")+")":"",earlier:prev,heard:said,alternatives:[...new Set(candidates)].slice(0,4)};
     j=await Promise.race([aiAsk(task),new Promise((_,no)=>setTimeout(()=>no(new Error("AI timeout")),15000))]);
-  }catch(e){ console.warn("[ai-judge]",e&&e.message); aiJudgeOff=Date.now(); aiErr=e; }
+  }catch(e){ console.warn("[ai-judge]",e&&e.message); aiJudgeOff=Date.now(); aiErr=e; aiLastErr=e; }
   if(L.ep!==epNo||L.scene!==scNo||!document.body.contains(res)) return;
   app.querySelectorAll("#mic,#form button,#form input,#totype,#tospeak").forEach(b=>b.disabled=false);
   if(j&&j.ok&&j.reply&&/[\u4e00-\u9fff]/.test(j.reply.zh||"")){
@@ -6586,7 +6591,8 @@ Answer JSON only: {"ok":bool,"heard":"best reading of learner's sentence","reply
     return;
   }
   if(j&&!j.ok&&j.reply&&/[\u4e00-\u9fff]/.test(j.reply.zh||"")){
-    L.attempts--; updAtt();
+    /* 인물이 내 말에 그대로 반응하고 목표 쪽으로 다시 이끎. 메뉴에 없는 것을 고른 경우만 시도 횟수로 세지 않음 */
+    if(j.kind==="not_available"||!j.kind){ L.attempts--; updAtt(); }
     return sceneFail(sc,said,typed,"fail",null,j.feedback?`<br><span class="muted">🤖 ${esc(j.feedback)}</span>`:"",[aiClean(j.reply.zh),aiClean(j.reply.py),aiClean(j.reply.ko)]);
   }
   sceneFail(sc,said,typed,"fail",ot,j&&j.feedback?`<br><span class="muted">🤖 ${esc(j.feedback)}</span>`
@@ -7241,8 +7247,10 @@ async function aiModel(){
     catch(e){ if(!/already/i.test(String(e&&e.message))) throw e; }
   }
   const ai=aiMod.getAI(app,{backend:new aiMod.GoogleAIBackend()});
-  AIM={make:name=>aiMod.getGenerativeModel(ai,{model:name,systemInstruction:aiSystem(),
-        generationConfig:{responseMimeType:"application/json",temperature:0.8}}),i:0};
+  /* 2026-12-28 셩셩 "AI 반응이 너무 느려": 생각 단계를 가장 짧게 (Gemini 3 = thinkingLevel MINIMAL, 2.5 = thinkingBudget 0). 모델이 이 설정을 거절하면 설정 없이 다시 */
+  const think=name=>/gemini-2\./.test(name)?{thinkingBudget:0}:{thinkingLevel:"MINIMAL"};
+  AIM={make:(name,fast)=>aiMod.getGenerativeModel(ai,{model:name,systemInstruction:aiSystem(),
+        generationConfig:{responseMimeType:"application/json",temperature:0.8,...(fast?{thinkingConfig:think(name)}:{})}}),i:0,fast:true};
   return AIM;
 }
 function aiSystem(){
@@ -7265,7 +7273,10 @@ async function aiAsk(task){
   let lastErr=null;
   for(let i=m.i;i<AI_MODELS.length;i++){
     try{
-      const r=await m.make(AI_MODELS[i]).generateContent(JSON.stringify(task));
+      const t0=Date.now(); let r;
+      try{ r=await m.make(AI_MODELS[i],m.fast).generateContent(JSON.stringify(task)); }
+      catch(e1){ if(m.fast&&/thinking|INVALID_ARGUMENT/i.test(String(e1&&e1.message))&&!/app.?check/i.test(String(e1&&e1.message))){ m.fast=false; r=await m.make(AI_MODELS[i],false).generateContent(JSON.stringify(task)); } else throw e1; }
+      console.log("[ai]",task.type,AI_MODELS[i],(m.fast?"fast ":"")+(Date.now()-t0)+"ms");
       m.i=i;
       const t=r.response.text().trim().replace(/^```(json)?|```$/g,"");
       return JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
