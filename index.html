@@ -5021,6 +5021,8 @@ function routeGain(a,g){
   if(!AC||AC.state!=="running"||Math.abs(g-1)<0.05){ if(g<1) a.volume=g; return; }
   try{const s=AC.createMediaElementSource(a),gn=AC.createGain();gn.gain.value=g;s.connect(gn);gn.connect(AC._lim);}catch(e){}
 }
+/* 2026-12-28 셩셩 요청: 입은 소리가 실제로 나기 시작할 때 움직여요(onplaying). 李教授 목소리 1은 다른 목소리보다 빨라서 MP3를 0.85배로 천천히 */
+const MP3_TEMPO={li1:0.85};
 function playMp3(who,hashes,slow,tid,fallback){
   const vi=voicePick(who), dir=VOICES[who][vi].dir;
   let k=0;
@@ -5031,12 +5033,12 @@ function playMp3(who,hashes,slow,tid,fallback){
     const src="audio/"+d+"/"+hk+".mp3", g=await loudGain(src);
     if(tid!==talkSeq) return;
     const a=new Audio(src); routeGain(a,g);
-    a.playbackRate=slow?0.7:(S.mode==="beginner"?0.85:1);
+    a.playbackRate=(slow?0.7:(S.mode==="beginner"?0.85:1))*(MP3_TEMPO[d]||1);
     try{a.preservesPitch=true}catch(e){}
     curAudio=a;
     a.onended=next;
     a.onerror=()=>{if(tid===talkSeq){curAudio=null;fallback()}};
-    talk(true,30000);
+    a.onplaying=()=>{if(tid===talkSeq)talk(true,30000)};
     a.play().catch(()=>{if(tid===talkSeq){curAudio=null;fallback()}});
   };
   next();
@@ -5046,7 +5048,7 @@ function playMp3(who,hashes,slow,tid,fallback){
    중계 서버(Cloudflare Worker)에 보내 학생이 고른 일레븐랩스 목소리로 바로 읽어요.
    API 키는 중계 서버에만 있어요. LIVE_TTS_URL이 비어 있거나, 로그인 전이거나, 실패하면 브라우저 목소리로 읽어요. */
 const LIVE_TTS_URL="https://story-chinese-voice.huhsyung79.workers.dev";
-const LIVE_TEMPO={driver1:1.1,driver3:1.1,officer1:1.1,chen1:1.21,wang2:1.21,li1:1.32,aunt1:1.32};
+const LIVE_TEMPO={driver1:1.1,driver3:1.1,officer1:1.1,chen1:1.21,wang2:1.21,li1:1.12,aunt1:1.32};
 const liveCache=new Map(); let liveWarned=false, liveOff=0;
 function liveText(text){return F(text).replace(/_+/g,"").replace(/○/g,"").replace(/\s+/g," ").trim()}
 async function liveFetch(dir,t){
@@ -5069,7 +5071,7 @@ function liveSpeak(who,text,slow,fallback){
   const dir=VOICES[who][voicePick(who)].dir, t=liveText(text);
   if(!t||[...t].length>300){fallback();return}
   try{window.speechSynthesis&&window.speechSynthesis.cancel()}catch(e){}
-  const tid=++talkSeq; talk(true,15000);
+  const tid=++talkSeq; talk(false);
   liveFetch(dir,t).then(async url=>{
     const g=await loudGain(url);
     if(tid!==talkSeq) return;
@@ -5079,7 +5081,7 @@ function liveSpeak(who,text,slow,fallback){
     curAudio=a;
     a.onended=()=>{if(tid===talkSeq){curAudio=null;talk(false)}};
     a.onerror=()=>{if(tid===talkSeq){curAudio=null;fallback()}};
-    talk(true,30000);
+    a.onplaying=()=>{if(tid===talkSeq)talk(true,30000)};
     a.play().catch(()=>{if(tid===talkSeq){curAudio=null;fallback()}});
   }).catch(err=>{console.warn("[live-tts]",err&&err.message);if(tid===talkSeq)fallback()});
 }
@@ -5115,8 +5117,9 @@ function ttsSpeak(text,slow,who){
     if(cv&&cv.gender==="m"&&v&&!MALE_V.test(v.name)) u.pitch=Math.min(cv.pitch,0.75)*0.75;
     const len=[...u.text].length, est=Math.min(9000,600+len*(slow?420:240));
     const tid=++talkSeq;
-    talk(true,est);
-    u.onstart=()=>{ if(tid===talkSeq) talk(true,est); };
+    let started=false; talk(false);
+    setTimeout(()=>{ if(tid===talkSeq&&!started){ started=true; talk(true,est); } },1200);
+    u.onstart=()=>{ if(tid===talkSeq){ started=true; talk(true,est); } };
     u.onend=u.onerror=()=>{ if(tid===talkSeq) talk(false); };
     synth.speak(u);
   }catch(e){}
